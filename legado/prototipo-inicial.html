@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Virtual Pet // Cyberpunk</title>
+<style>
+* {box-sizing:border-box;margin:0;padding:0}
+html,body {height:100%;background:#050508;color:#00f3ff;font-family:'Courier New',monospace;overflow-x:hidden}
+.container {position:relative;z-index:20;max-width:1200px;margin:0 auto;padding:30px 20px}
+header {display:flex;justify-content:space-between;align-items:center;padding:15px 0;border-bottom:2px solid #00f3ff;box-shadow:0 0 20px #00f3ff;margin-bottom:30px}
+.logo {font-size:1.4rem;font-weight:bold;letter-spacing:3px;text-transform:uppercase;text-shadow:0 0 10px #00f3ff;animation:glitch 4s infinite}
+.logo span {color:#ff00ff}
+nav a {color:#00f3ff;text-decoration:none;margin-left:25px;font-size:.85rem;border:1px solid transparent;padding:5px 12px;transition:.3s;text-transform:uppercase}
+nav a:hover,nav a.active {border:1px solid #00f3ff;box-shadow:0 0 12px #00f3ff;color:#fff}
+.hero {text-align:center;padding:50px 20px;margin-bottom:40px}
+h1 {font-size:clamp(2rem,7vw,4rem);line-height:1.1;margin-bottom:15px;text-transform:uppercase}
+.subtitle {font-size:1.1rem;color:#ff00ff;margin-bottom:30px;text-shadow:0 0 10px #ff00ff;max-width:700px;margin:0 auto 30px;line-height:1.6}
+.btns {display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.btn {display:inline-block;padding:12px 28px;border:2px solid #00f3ff;color:#00f3ff;text-decoration:none;font-weight:bold;text-transform:uppercase;letter-spacing:2px;box-shadow:0 0 10px #00f3ff;transition:.3s;cursor:pointer;font-family:inherit;font-size:.85rem;margin:5px}
+.btn:hover {background:#00f3ff;color:#000;box-shadow:0 0 25px #00f3ff;transform:translateY(-2px)}
+.btn.magenta {border-color:#ff00ff;color:#ff00ff;box-shadow:0 0 10px #ff00ff}
+.btn.magenta:hover {background:#ff00ff;color:#000;box-shadow:0 0 25px #ff00ff}
+.btn.green {border-color:#0aff0a;color:#0aff0a;box-shadow:0 0 10px #0aff0a}
+.btn.green:hover {background:#0aff0a;color:#000;box-shadow:0 0 25px #0aff0a}
+.section {display:none;animation:fadeIn .6s ease}
+.section.active {display:block}
+.section-title {font-size:1.3rem;color:#ff00ff;margin-bottom:20px;text-transform:uppercase;letter-spacing:2px;border-left:3px solid #00f3ff;padding-left:12px;text-shadow:0 0 10px #ff00ff}
+.desc {font-size:.9rem;color:#aaa;margin-bottom:20px}
+.grid-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;margin-bottom:40px}
+.card {background:rgba(10,10,20,.85);border:1px solid #00f3ff;padding:20px;transition:.4s;box-shadow:0 0 10px rgba(0,243,255,.15)}
+.card:hover {transform:translateY(-6px);border-color:#ff00ff;box-shadow:0 0 20px #00f3ff,0 0 35px #ff00ff}
+.card h3 {color:#ff00ff;margin-bottom:10px;font-size:1rem;text-transform:uppercase}
+.card p {font-size:.85rem;line-height:1.6;color:#ccc}
+.price {display:block;color:#0aff0a;font-weight:bold;margin-bottom:10px}
+.chaveiro-display {background:#000;border:3px solid #00f3ff;border-radius:12px;max-width:320px;margin:0 auto 30px;padding:20px;box-shadow:0 0 30px #00f3ff;position:relative}
+.chaveiro-display::before {content:'OLED 0.96" // CHAVEIRO IA';position:absolute;top:-22px;left:15px;background:#000;padding:0 8px;font-size:.7rem;color:#00f3ff;border:1px solid #00f3ff}
+.pet-screen {width:100%;height:180px;background:#000;border:2px solid #111;margin-bottom:15px;display:flex;align-items:center;justify-content:center;font-size:60px;color:#0aff0a}
+.pet-emoji {animation:float 3s ease-in-out infinite}
+.pet-stats {display:flex;gap:12px;margin-bottom:15px}
+.stat {flex:1;background:rgba(0,0,0,.6);border:1px solid #00f3ff;padding:8px;text-align:center;font-size:.8rem}
+.stat-label {display:block;color:#ff00ff;font-size:.7rem;text-transform:uppercase;margin-bottom:4px}
+.stat-value {display:block;color:#00f3ff;font-weight:bold}
+.stat-bar {width:100%;height:6px;background:#0a0a0a;border:1px solid #00f3ff;margin-top:6px;overflow:hidden}
+.stat-fill {height:100%;background:#0aff0a;width:50%;transition:width .5s}
+.pet-controls {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:15px}
+.pet-btn {padding:10px;border:1px solid #00f3ff;background:transparent;color:#00f3ff;font-family:inherit;font-size:.75rem;text-transform:uppercase;cursor:pointer;transition:.3s}
+.pet-btn:hover {background:#00f3ff;color:#000}
+.pet-log {font-size:.75rem;color:#0aff0a;height:60px;overflow-y:auto;border-top:1px solid #00f3ff;padding-top:10px}
+.code-area {display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:30px}
+.code-panel {background:#000;border:2px solid #00f3ff;padding:15px;position:relative}
+textarea.code-input {width:100%;height:300px;background:#050508;color:#00f3ff;border:1px solid #00f3ff;padding:12px;font-family:inherit;font-size:.85rem;resize:vertical}
+.code-output {background:#000;border:2px solid #0aff0a;padding:15px;height:300px;overflow-y:auto;font-size:.8rem;color:#0aff00;font-family:inherit}
+.code-btns {display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.terminal-box {background:#000;border:2px solid #0aff0a;padding:15px;font-family:inherit;font-size:.8rem;line-height:1.6;max-height:150px;overflow-y:auto;margin-top:20px;color:#0aff0a}
+.terminal-line {margin-bottom:6px}
+.ai-chat {max-width:700px;margin:0 auto;background:rgba(10,10,20,.9);border:2px solid #ff00ff;padding:20px;box-shadow:0 0 25px #ff00ff}
+.chat-messages {height:240px;overflow-y:auto;background:#050508;border:1px solid #ff00ff;padding:15px;margin-bottom:15px;font-size:.85rem;line-height:1.6}
+.chat-msg {margin-bottom:10px;padding:8px 12px;border-radius:8px;max-width:85%}
+.chat-msg.user {background:rgba(0,243,255,.1);border:1px solid #00f3ff;margin-left:auto;color:#00f3ff;text-align:right}
+.chat-msg.ai {background:rgba(255,0,255,.1);border:1px solid #ff00ff;color:#fff}
+.chat-input-area {display:flex;gap:8px}
+.chat-input {flex:1;background:#050508;border:1px solid #ff00ff;color:#00f3ff;padding:10px 12px;font-family:inherit;font-size:.85rem}
+#matrix {position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;opacity:.25}
+.grid {position:fixed;top:0;left:0;width:200%;height:200%;background-image:linear-gradient(rgba(0,243,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(0,243,255,.05) 1px,transparent 1px);background-size:60px 60px;transform:rotateX(45deg) scale(2);transform-origin:top left;z-index:1;animation:gridMove 25s linear infinite;pointer-events:none}
+.scanlines {position:fixed;top:0;left:0;width:100%;height:100%;background:linear-gradient(to bottom,rgba(255,255,255,0),rgba(255,255,255,0) 50%,rgba(0,0,0,.35) 50%,rgba(0,0,0,.35));background-size:100% 4px;pointer-events:none;z-index:10}
+.vignette {position:fixed;top:0;left:0;width:100%;height:100%;background:radial-gradient(circle,transparent 50%,rgba(0,0,0,.9) 100%);pointer-events:none;z-index:11}
+@keyframes gridMove {0% {transform:rotateX(45deg) scale(2) translateZ(0)} 100% {transform:rotateX(45deg) scale(2) translateZ(50px)}}
+@keyframes fadeIn {from {opacity:0;transform:translateY(10px)} to {opacity:1;transform:translateY(0)}}
+@keyframes float {0%,100% {transform:translateY(0)} 50% {transform:translateY(-10px)}}
+@keyframes glitch {0% {transform:translate(0);text-shadow:2px 0 #ff00ff,-2px 0 #ffcc00} 20% {transform:translate(-2px,2px);text-shadow:-2px 0 #ff00ff,2px 0 #ffcc00} 40% {transform:translate(-2px,-2px);text-shadow:2px 0 #ff00ff,-2px 0 #ffcc00} 60% {transform:translate(2px,2px);text-shadow:-2px 0 #ff00ff,2px 0 #ffcc00} 80% {transform:translate(2px,-2px);text-shadow:2px 0 #ff00ff,-2px 0 #ffcc00} 100% {transform:translate(0);text-shadow:2px 0 #ff00ff,-2px 0 #ffcc00}}
+.blink {display:inline-block;width:8px;height:1em;background:#0aff0a;animation:blink 1s infinite;vertical-align:middle;margin-left:2px}
+@keyframes blink {0%,100% {opacity:1} 50% {opacity:0}}
+@media (max-width:768px) {header {flex-direction:column;gap:15px;text-align:center} nav a {margin:8px 0;display:inline-block} .pet-controls {grid-template-columns:1fr 1fr} .code-area {grid-template-columns:1fr} .btns {flex-direction:column;align-items:center}}
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+<div class="grid"></div>
+<div class="scanlines"></div>
+<div class="vignette"></div>
+
+<div class="container">
+<header>
+<div class="logo">CYBER<span>PUNK</span>PET</div>
+<nav>
+<a href="#" onclick="app.show('home')" class="nav-link active" id="nav-home">Início</a>
+<a href="#" onclick="app.show('oficina')" class="nav-link" id="nav-oficina">Oficina</a>
+<a href="#" onclick="app.show('simulador')" class="nav-link" id="nav-simulador">Simulador</a>
+<a href="#" onclick="app.show('codigo')" class="nav-link" id="nav-codigo">Código</a>
+<a href="#" onclick="app.show('ia')" class="nav-link" id="nav-ia">IA</a>
+</nav>
+</header>
+
+<section id="home" class="section active">
+<div class="hero">
+<h1>Crie seu próprio<br>chaveiro digital</h1>
+<p class="subtitle">Jogo interativo de programação que ensina a montar e programar um Tamagotchi com IA, usando peças baratas.</p>
+<div class="btns">
+<a href="#" onclick="app.show('oficina')" class="btn">Montar hardware</a>
+<a href="#" onclick="app.show('simulador')" class="btn magenta">Jogar agora</a>
+<a href="#" onclick="app.show('codigo')" class="btn green">Programar</a>
+</div>
+</div>
+<div class="section-title">Como funciona</div>
+<div class="grid-cards">
+<div class="card"><h3>1. Monte o chaveiro</h3><p>ESP32, display OLED, botões, LED, buzzer e bateria. Tudo custa menos de R$ 80.</p></div>
+<div class="card"><h3>2. Programe o comportamento</h3><p>Escreva o código no editor e envie para o simulador ou para o ESP32 real.</p></div>
+<div class="card"><h3>3. Treine a IA</h3><p>Converse com a IA integrada para personalizar personalidade e reações do pet.</p></div>
+<div class="card"><h3>4. Cuide e jogue</h3><p>Alimente, brinque e durma seu bichinho. Estatísticas decaem com o tempo.</p></div>
+</div>
+</section>
+
+<section id="oficina" class="section">
+<div class="section-title">Oficina // Peças baratas</div>
+<p class="desc">Lista de componentes para montar seu chaveiro Tamagotchi físico.</p>
+<div class="grid-cards">
+<div class="card"><h3>ESP32 DevKit v1</h3><span class="price">R$ 35,00</span><p>Microcontrolador com Wi-Fi e Bluetooth.</p></div>
+<div class="card"><h3>Display OLED 0.96" I2C</h3><span class="price">R$ 15,00</span><p>Tela onde o bichinho aparece.</p></div>
+<div class="card"><h3>Botões tácteis (2x)</h3><span class="price">R$ 3,00</span><p>Para alimentar, brincar e menu.</p></div>
+<div class="card"><h3>LED RGB + Buzzer</h3><span class="price">R$ 5,00</span><p>Feedback visual e sonoro.</p></div>
+<div class="card"><h3>Bateria 18650 + TP4056</h3><span class="price">R$ 22,00</span><p>Portabilidade total.</p></div>
+<div class="card"><h3>Caixinha chaveiro</h3><span class="price">R$ 10,00</span><p>Acrílico ou impressão 3D.</p></div>
+</div>
+<div style="text-align:center;margin-top:20px"><a href="#" onclick="app.show('codigo')" class="btn">Avançar para o código</a></div>
+</section>
+
+<section id="simulador" class="section">
+<div class="section-title">Simulador // Seu Tamagotchi ao vivo</div>
+<p class="desc">Cuide do bichinho digital. As estatísticas decaem sozinhas.</p>
+<div class="chaveiro-display">
+<div class="pet-screen" id="petScreen"><span id="petEmoji" class="pet-emoji">^_^</span></div>
+<div class="pet-stats">
+<div class="stat"><span class="stat-label">Fome</span><span class="stat-value" id="statFome">50</span><div class="stat-bar"><div class="stat-fill" id="barFome" style="width:50%"></div></div></div>
+<div class="stat"><span class="stat-label">Felicidade</span><span class="stat-value" id="statFelicidade">50</span><div class="stat-bar"><div class="stat-fill" id="barFelicidade" style="width:50%"></div></div></div>
+<div class="stat"><span class="stat-label">Energia</span><span class="stat-value" id="statEnergia">50</span><div class="stat-bar"><div class="stat-fill" id="barEnergia" style="width:50%"></div></div></div>
+</div>
+<div class="pet-controls">
+<button class="pet-btn" onclick="sim.acao('comer')">Alimentar</button>
+<button class="pet-btn" onclick="sim.acao('brincar')">Brincar</button>
+<button class="pet-btn" onclick="sim.acao('dormir')">Dormir</button>
+<button class="pet-btn" onclick="sim.acao('limpar')">Limpar</button>
+<button class="pet-btn" onclick="sim.acao('carinho')">Carinho</button>
+<button class="pet-btn" onclick="sim.acao('remedio')">Remédio</button>
+</div>
+<div class="pet-log" id="petLog"><div>[Sistema] Pet inicializado.</div></div>
+</div>
+<div style="margin-top:20px;text-align:center">
+<a href="#" onclick="app.show('codigo')" class="btn">Editar código do pet</a>
+<a href="#" onclick="app.show('ia')" class="btn magenta">Consultar IA</a>
+</div>
+</section>
+
+<section id="codigo" class="section">
+<div class="section-title">Editor de código // Programe seu pet</div>
+<p class="desc">Escreva Arduino/C++. Clique em Upload para enviar ao chaveiro virtual.</p>
+<div class="code-area">
+<div class="code-panel">
+<textarea class="code-input" id="codeInput" spellcheck="false">#include <Adafruit_SSD1306.h>
+#include <Wire.h>
+
+Adafruit_SSD1306 display(128, 64, &Wire, -1);
+
+int fome = 50;
+int felicidade = 50;
+int energia = 50;
+
+void setup() {
+  display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  pinMode(2, INPUT_PULLUP);
+  pinMode(4, INPUT_PULLUP);
+  Serial.begin(115200);
+}
+
+void loop() {
+  display.clearDisplay();
+  display.setTextSize(2);
+  display.setTextColor(WHITE);
+  display.setCursor(30, 20);
+  display.println("^_^");
+  display.display();
+
+  if (digitalRead(2) == LOW) {
+    felicidade += 10;
+    Serial.println("Pet esta feliz!");
+  }
+
+  fome -= 1;
+  energia -= 1;
+
+  delay(1000);
+}</textarea>
+</div>
+<div class="code-panel output-panel">
+<div class="code-output" id="codeOutput">
+<div>&gt; Sistema pronto.</div>
+<div>&gt; Clique em UPLOAD para compilar.</div>
+</div>
+<div class="code-btns">
+<button class="btn green" onclick="app.upload()">Upload para chaveiro</button>
+<button class="btn" onclick="app.limparCodigo()">Limpar</button>
+</div>
+</div>
+</div>
+<div class="terminal-box" id="terminalLog">
+<div class="terminal-line">[LOG] Ambiente de programação iniciado.</div>
+</div>
+</section>
+
+<section id="ia" class="section">
+<div class="section-title">IA Integrada // Treine seu pet</div>
+<p class="desc">Pergunte sobre programação, hardware ou comportamento do pet.</p>
+<div class="ai-chat">
+<div class="chat-messages" id="chatMessages">
+<div class="chat-msg ai"><strong>IA:</strong> Olá! Posso ajudar com código ESP32, montagem do hardware ou personalidade do seu Tamagotchi.</div>
+</div>
+<div class="chat-input-area">
+<input type="text" class="chat-input" id="chatInput" placeholder="Pergunte algo...">
+<button class="btn green" onclick="app.enviarChat()">Enviar</button>
+</div>
+</div>
+<div style="margin-top:15px;text-align:center">
+<button class="btn magenta" onclick="app.gerarCodigoIA()">Gerar código com IA</button>
+<button class="btn" onclick="app.limparChat()">Limpar chat</button>
+</div>
+</section>
+</div>
+
+<script>
+class Pet {
+  constructor({nome='Bicho',especie='tamagotchi',fome=50,felicidade=50,energia=50}={}) {
+    this.nome=nome;this.especie=especie;this.fome=fome;this.felicidade=felicidade;this.energia=energia;this.vivo=true;this.idade=0
+  }
+  decair() {
+    if(!this.vivo)return
+    this.fome=Math.min(100,this.fome+0.5);this.felicidade=Math.max(0,this.felicidade-0.4);this.energia=Math.max(0,this.energia-0.3);this.idade+=0.01
+    if(this.fome>=100||this.felicidade<=0||this.energia<=0)this.vivo=false
+  }
+  alimentar(){if(!this.vivo)return;this.fome=Math.max(0,this.fome-25);this.felicidade=Math.min(100,this.felicidade+5)}
+  brincar(){if(!this.vivo)return;this.felicidade=Math.min(100,this.felicidade+15);this.fome=Math.min(100,this.fome+10);this.energia=Math.max(0,this.energia-10)}
+  dormir(){if(!this.vivo)return;this.energia=Math.min(100,this.energia+30);this.fome=Math.min(100,this.fome+5)}
+  limpar(){if(!this.vivo)return;this.felicidade=Math.min(100,this.felicidade+10)}
+  carinho(){if(!this.vivo)return;this.felicidade=Math.min(100,this.felicidade+15)}
+  remedio(){if(!this.vivo)return;this.felicidade=Math.max(0,this.felicidade-5);this.fome=Math.max(0,this.fome-5)}
+  getExpressao(){
+    if(!this.vivo)return 'x_x'
+    if(this.felicidade>70&&this.energia>50)return 'feliz'
+    if(this.felicidade<30)return 'triste'
+    if(this.fome>80)return 'doente'
+    return 'neutro'
+  }
+}
+const ESPECIES={
+tamagotchi:{nome:'Tamagotchi',cor:'#0aff0a',emoji:{feliz:['^_^','<(｡◕‿◕｡)>'],triste:['T_T','(｡•́︿•̀｡)'],doente:['x_x','(╥﹏╥)'],neutro:['-_-','o_o']}},
+dragao:{nome:'Dragão',cor:'#ff00ff',emoji:{feliz:['🐉','🐉🔥'],triste:['🐉💤','🐉😢'],doente:['🐉🤒','🐉🤕'],neutro:['🐉','🐉👀']}},
+robo:{nome:'Robô',cor:'#00f3ff',emoji:{feliz:['🤖','🤖⚡'],triste:['🤖🔋','🤖😐'],doente:['🤖⚠️','🤖🛠️'],neutro:['🤖','🤖🔧']}}
+}
+function getEspecie(id){return ESPECIES[id]||ESPECIES.tamagotchi}
+function getEmoji(id,expr){const e=getEspecie(id);const l=e.emoji[expr]||e.emoji.neutro;return l[Math.floor(Date.now()/1200)%l.length]}
+class Simulator{
+  constructor(id='tamagotchi'){
+    this.especieId=id;this.pet=new Pet({nome:'Cyber',especie:id});this.init()
+  }
+  init(){this.render();this.interval=setInterval(()=>{this.pet.decair();this.render()},1000)}
+  acao(tipo){
+    const m={comer:'alimentar',brincar:'brincar',dormir:'dormir',limpar:'limpar',carinho:'carinho',remedio:'remedio'}[tipo]
+    if(this.pet[m]){this.pet[m]();this.log('Ação: '+tipo)}
+    this.render()
+  }
+  render(){
+    const v=this.pet.vivo;const expr=this.pet.getExpressao();const el=document.getElementById('petEmoji')
+    if(el){el.textContent=v?getEmoji(this.especieId,expr):'x_x';el.style.color=v?getEspecie(this.especieId).cor:'#ff0000'}
+    if(document.getElementById('statFome')){
+      document.getElementById('statFome').textContent=Math.floor(this.pet.fome)
+      document.getElementById('statFelicidade').textContent=Math.floor(this.pet.felicidade)
+      document.getElementById('statEnergia').textContent=Math.floor(this.pet.energia)
+      document.getElementById('barFome').style.width=this.pet.fome+'%'
+      document.getElementById('barFelicidade').style.width=this.pet.felicidade+'%'
+      document.getElementById('barEnergia').style.width=this.pet.energia+'%'
+      ['Fome','Felicidade','Energia'].forEach(function(k){
+        const val=this.pet[k.toLowerCase()];const bar=document.getElementById('bar'+k)
+        if(val<30)bar.style.background='#ff00ff';else if(val<60)bar.style.background='#ffcc00';else bar.style.background='#0aff0a'
+      },this)
+    }
+    if(!v&&document.getElementById('petLog')){this.log('O pet morreu...');clearInterval(this.interval)}
+  }
+  log(msg){
+    const log=document.getElementById('petLog');if(!log)return
+    const d=document.createElement('div');d.textContent='['+new Date().toLocaleTimeString('pt-BR',{hour12:false})+'] '+msg;log.appendChild(d);log.scrollTop=log.scrollHeight
+  }
+  parar(){clearInterval(this.interval)}
+}
+let sim
+const ui={
+  logTerminal(msg){
+    const t=document.getElementById('terminalLog');if(!t)return
+    const d=document.createElement('div');d.className='terminal-line';d.innerHTML='<span style="color:#00f3ff">[LOG]</span> '+msg;t.appendChild(d);t.scrollTop=t.scrollHeight
+  },
+  adicionarLogPet(msg){
+    const log=document.getElementById('petLog');if(!log)return
+    const d=document.createElement('div');d.textContent='['+new Date().toLocaleTimeString('pt-BR',{hour12:false})+'] '+msg;log.appendChild(d);log.scrollTop=log.scrollHeight
+  },
+  adicionarMsgChat(q,t){
+    const c=document.getElementById('chatMessages');if(!c)return
+    const d=document.createElement('div');d.className='chat-msg '+q;d.innerHTML='<strong>'+(q==='user'?'Você:':'IA:')+'</strong> '+t;c.appendChild(d);c.scrollTop=c.scrollHeight
+  }
+}
+const app={
+  sim:null,
+  init(){window.sim=new Simulator('tamagotchi');this.sim=sim;this.setupChat()},
+  show(id){
+    document.querySelectorAll('section').forEach(s=>s.classList.remove('active'))
+    document.querySelectorAll('.nav-link').forEach(a=>a.classList.remove('active'))
+    document.getElementById(id).classList.add('active');document.getElementById('nav-'+id).classList.add('active')
+    window.scrollTo(0,0)
+  },
+  upload(){
+    const out=document.getElementById('codeOutput')
+    ui.logTerminal('Compilando código...')
+    setTimeout(()=>{ui.logTerminal('Compilação concluída com sucesso.');setTimeout(()=>{ui.logTerminal('Enviando para chaveiro virtual via OTA...');setTimeout(()=>{ui.logTerminal('Upload concluído. Pet atualizado!');out.innerHTML='<div style="color:#0aff0a">✔ Código enviado com sucesso para o chaveiro.</div><br>O pet agora está rodando o novo comportamento.<br>Vá para o SIMULADOR para interagir.';ui.adicionarLogPet('Novo comportamento instalado!')},1200)},1000)},1000)
+  },
+  limparCodigo(){
+    document.getElementById('codeInput').value='';document.getElementById('codeOutput').innerHTML='<div style="color:#00f3ff">&gt; Editor limpo.</div>';ui.logTerminal('Editor limpo.')
+  },
+  setupChat(){
+    const i=document.getElementById('chatInput');if(!i)return;i.addEventListener('keypress',e=>{if(e.key==='Enter')this.enviarChat()})
+  },
+  enviarChat(){
+    const i=document.getElementById('chatInput');const t=i.value.trim();if(!t)return
+    ui.adicionarMsgChat('user',t);i.value='';setTimeout(()=>{ui.adicionarMsgChat('ai',this.respostaIA(t))},600)
+  },
+  respostaIA(t){
+    const x=t.toLowerCase();const b=[{c:['código','codigo','esp32','arduino','programar'],r:'Use a linguagem C++ no Arduino IDE. A estrutura básica é setup() e loop(). Quer um exemplo completo?'},{c:['montar','hardware','peças','componentes'],r:'Você precisa de ESP32, display OLED 0.96", 2 botões, LED, buzzer e bateria.'},{c:['ia','inteligencia','personalidade','treinar'],r:'A IA do pet é simulada por regras: humor, fome e energia.'},{c:['olá','ola','oi','bom dia','boa noite'],r:'Olá! Sou a IA do CyberPunkPet. Em que posso ajudar hoje?'},{c:['ajuda','socorro','erro','não sei'],r:'Comece pela OFICINA, depois CÓDIGO e finalmente SIMULADOR.'},{c:['preço','custo','quanto','barato'],r:'O chaveiro completo sai por volta de R$ 80 a R$ 100.'}]
+    for(const r of b)if(r.c.some(k=>x.includes(k)))return r.r
+    return 'Interessante! Pode me contar mais? Posso ajudar com programação ESP32, montagem ou comportamento do pet.'
+  },
+  gerarCodigoIA(){
+    const ex=[`// Código gerado pela IA - Pet Feliz
+void loop() {
+  display.clearDisplay();
+  display.setTextSize(2);
+  display.setCursor(35, 20);
+  display.println("^.^");
+  display.display();
+  if (digitalRead(2) == LOW) {
+    felicidade += 15;
+    Serial.println("IA: Muito obrigado pelo carinho!");
+  }
+  felicidade -= 0.3;
+  delay(1000);
+}`,`// Código gerado pela IA - Sistema de Fome
+void loop() {
+  if (fome > 80) {
+    display.println("T_T");
+    digitalWrite(LED, HIGH);
+  } else {
+    display.println("^_^");
+    digitalWrite(LED, LOW);
+  }
+  display.display();
+  fome += 0.5;
+  delay(1000);
+}`]
+    const codigo=ex[Math.floor(Math.random()*ex.length)]
+    document.getElementById('codeInput').value=codigo
+    document.getElementById('codeOutput').innerHTML='<div style="color:#ff00ff">&gt; IA gerou código automaticamente.</div><div>Clique em UPLOAD para enviar.</div>'
+    ui.logTerminal('IA gerou um novo comportamento para o pet.')
+    ui.adicionarMsgChat('ai','Aqui está um código gerado para você. Copie para o editor e faça o upload!')
+  },
+  limparChat(){
+    document.getElementById('chatMessages').innerHTML='<div class="chat-msg ai"><strong>IA:</strong> Chat limpo. Em que posso ajudar?</div>'
+  }
+}
+document.addEventListener('DOMContentLoaded',()=>app.init())
+</script>
+
+</body>
+</html>

@@ -7,7 +7,7 @@ Chaveiro virtual cyberpunk com bichinhos digitais que **pensam, sentem, conversa
 Abra `index.html` direto no navegador ou sirva a pasta localmente:
 
 ```bash
-cd virtual-pet
+cd ~/projetos/cyberpunk-pet
 python3 -m http.server 8000
 # acesse http://localhost:8000
 ```
