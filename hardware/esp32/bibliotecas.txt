@@ -1,0 +1,13 @@
+Bibliotecas necessarias para compilar o main.ino no Arduino IDE:
+
+1. Adafruit SSD1306
+2. Adafruit GFX Library
+
+Como instalar:
+- Abra o Arduino IDE
+- Vá em Sketch > Incluir Biblioteca > Gerenciar Bibliotecas...
+- Busque por "Adafruit SSD1306" e instale
+- Busque por "Adafruit GFX Library" e instale
+
+Placa: ESP32 Dev Module
+Porta: selecione a COM correspondente ao seu ESP32

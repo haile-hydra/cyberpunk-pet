@@ -1,0 +1,415 @@
+/* ============================================================
+   CYBERPUNK PET - Simulador
+   ============================================================ */
+
+const REACOES_ACAO = {
+  comer: '🍔',
+  brincar: '🎮',
+  dormir: '💤',
+  limpar: '🧼',
+  carinho: '💖',
+  remedio: '💊',
+  conversar: '💬'
+};
+
+function aplicarDecaimentoOffline(pet, segundosAusentes) {
+  if (!pet || !pet.vivo || segundosAusentes <= 20) {
+    return { efetivo: 0, ausencia: Math.max(0, segundosAusentes || 0) };
+  }
+  // O tempo fora conta em ritmo bem reduzido (25%), com no máximo 5 min
+  // de decaimento efetivo. E offline o pet nunca morre: a saúde fica no mínimo em 5.
+  const efetivo = Math.min(segundosAusentes * 0.25, 300);
+  const idadeAntes = pet.idade;
+  let restante = efetivo;
+  while (restante > 0.001 && pet.vivo) {
+    const passo = Math.min(restante, 30);
+    pet.decair(passo, false, false);
+    restante -= passo;
+  }
+  if (pet.vivo) {
+    pet.idade = idadeAntes + Math.min(segundosAusentes, 7 * 86400) / 100;
+    pet.saude = Math.max(pet.saude, 5);
+  }
+  return { efetivo, ausencia: segundosAusentes };
+}
+
+class Simulator {
+  constructor(especieId = 'tamagotchi', opcoes = {}) {
+    this.especieId = ESPECIES[especieId] ? especieId : 'tamagotchi';
+    this.aoMudar = typeof opcoes.aoMudar === 'function' ? opcoes.aoMudar : null;
+    this.interval = null;
+    this.ativo = false;
+    this.emojiFrame = 0;
+    this.ticks = 0;
+    this.morteRegistrada = false;
+    this.avisoAusencia = null;
+    this.falaAtual = null;
+    this.falaAte = 0;
+    this.pensamento = '';
+
+    const salvo = opcoes.estadoSalvo;
+    if (salvo && salvo.especie === this.especieId) {
+      this.pet = Pet.fromJSON(salvo);
+      const salvoEm = Number.isFinite(opcoes.salvoEm) ? opcoes.salvoEm : Date.now();
+      const ausencia = Math.max(0, (Date.now() - salvoEm) / 1000);
+      if (ausencia > 20) {
+        const info = aplicarDecaimentoOffline(this.pet, ausencia);
+        this.avisoAusencia = info;
+      }
+    } else {
+      this.pet = new Pet({ nome: 'Cyber', especie: this.especieId });
+    }
+    this.mente = new MentePet(this.especieId, opcoes.memoriaSalva || {});
+    this.init();
+  }
+
+  init() {
+    this.render();
+    if (this.pet.vivo) {
+      this.iniciarLoop();
+      if (this.mente.historico.length === 0) {
+        const oi = this.mente.saudacaoInicial(this.pet);
+        this.mente.registrar('pet', oi);
+        this.adicionarMensagemChat('pet', oi, false);
+        this.falar(oi, 9000);
+      } else {
+        this.renderizarChat();
+      }
+      if (this.avisoAusencia) {
+        this.log(`Você ficou ${formatarDuracao(this.avisoAusencia.ausencia)} fora. O pet sentiu sua falta (decaimento offline reduzido).`);
+        this.falar(this.mente.falaRetorno(this.pet, this.avisoAusencia.ausencia), 10000);
+      } else if (this.mente.mensagens === 0) {
+        this.pensamento = this.mente.pensar(this.pet);
+      }
+    } else {
+      this.renderizarChat();
+    }
+    this.atualizarBotoes();
+    this.salvar();
+  }
+
+  iniciarLoop() {
+    this.parar();
+    if (!this.pet.vivo) return;
+    this.ativo = true;
+    this.interval = setInterval(() => this.tick(), 1000);
+  }
+
+  tick() {
+    if (!this.ativo || !this.pet.vivo) return;
+    this.pet.decair(1);
+    this.ticks++;
+    // Anima o emoji a cada 2 segundos
+    if (this.ticks % 2 === 0) this.emojiFrame = (this.emojiFrame + 1) % 3;
+
+    // A cada 5 segundos o pet tem um pensamento espontâneo
+    if (this.ticks % 5 === 0) {
+      if (!this.falaAtual || Date.now() >= this.falaAte) {
+        this.falaAtual = null;
+        this.pensamento = this.mente.pensar(this.pet);
+      }
+    }
+    this.render();
+    this.salvar();
+  }
+
+  acao(tipo) {
+    if (!this.pet.vivo) {
+      this.log('O pet não está mais vivo. Use "Novo pet" para recomeçar.');
+      return;
+    }
+    if (!this.ativo) return;
+    const metodos = {
+      comer: 'alimentar',
+      brincar: 'brincar',
+      dormir: 'dormir',
+      limpar: 'limpar',
+      carinho: 'carinho',
+      remedio: 'remedio'
+    };
+    const m = metodos[tipo];
+    if (!m || typeof this.pet[m] !== 'function') return;
+
+    const resultado = this.pet[m]();
+    if (!resultado.ok) {
+      this.log(resultado.msg);
+      if (typeof ui !== 'undefined' && ui.mostrarNotificacao) ui.mostrarNotificacao(resultado.msg, 'erro');
+      this.agitarPet();
+    } else {
+      this.log(`${resultado.msg}${resultado.xp ? ` (+${resultado.xp} XP)` : ''}`);
+      this.mostrarReacao(REACOES_ACAO[tipo] || '✨');
+      const fala = this.mente.reacaoAcao(tipo, this.pet);
+      if (fala) {
+        this.log(`💬 ${this.pet.nome}: "${fala}"`);
+        this.falar(fala, 6000);
+      }
+      if (resultado.niveis > 0) this.avisarNivel();
+    }
+    this.render();
+    this.salvar();
+  }
+
+  conversar(textoBruto) {
+    const texto = String(textoBruto || '').trim().slice(0, 500);
+    if (!texto) return null;
+
+    if (!this.pet.vivo) {
+      const resposta = {
+        texto: 'Eu já não estou mais aqui... mas obrigado por lembrar de mim. 💚',
+        icone: '🕊️',
+        efeitos: [],
+        niveis: 0
+      };
+      this.adicionarMensagemChat('user', texto);
+      this.adicionarMensagemChat('pet', resposta.texto);
+      return resposta;
+    }
+
+    this.mente.registrar('user', texto);
+    this.adicionarMensagemChat('user', texto);
+
+    const resposta = this.mente.responder(texto, this.pet);
+    this.mente.registrar('pet', resposta.texto);
+    this.adicionarMensagemChat('pet', resposta.texto);
+    if (resposta.efeitos && resposta.efeitos.length) {
+      this.adicionarEfeitosChat(resposta.efeitos);
+    }
+    if (resposta.niveis > 0) this.avisarNivel();
+    this.mostrarReacao(resposta.icone || '💬');
+    this.falar(resposta.texto, 9000);
+    this.render();
+    this.salvar();
+    return resposta;
+  }
+
+  avisarNivel() {
+    this.log(`🎉 Subiu para o nível ${this.pet.nivel}! Bônus de cuidados aplicado.`);
+    if (typeof ui !== 'undefined' && ui.mostrarNotificacao) {
+      ui.mostrarNotificacao(`Nível ${this.pet.nivel} alcançado! 🎉`, 'sucesso');
+    }
+    this.destacarNivel();
+  }
+
+  render() {
+    const vivo = this.pet.vivo;
+    const expr = vivo ? this.pet.getExpressao() : 'morto';
+    const especie = getEspecie(this.especieId);
+    const cor = especie.cor;
+
+    const emojiEl = document.getElementById('petEmoji');
+    if (emojiEl) {
+      emojiEl.textContent = getEmoji(this.especieId, expr, this.emojiFrame);
+      emojiEl.style.color = vivo ? cor : '#ff0044';
+      emojiEl.className = 'pet-emoji' + (vivo ? '' : ' morto');
+    }
+    const screen = document.getElementById('petScreen');
+    if (screen) screen.classList.toggle('morto', !vivo);
+
+    const nomeEl = document.getElementById('petNome');
+    if (nomeEl) nomeEl.textContent = this.pet.nome;
+
+    const espEl = document.getElementById('petEspecie');
+    if (espEl) espEl.textContent = especie.nome;
+
+    const idadeEl = document.getElementById('petIdade');
+    if (idadeEl) idadeEl.textContent = this.pet.idade.toFixed(1) + ' dias';
+
+    const nivelEl = document.getElementById('petNivel');
+    if (nivelEl) nivelEl.textContent = this.pet.nivel;
+
+    const xpNecessario = Math.max(1, this.pet.xpNecessario);
+    const xpAtual = Math.floor(this.pet.xp);
+    const xpBar = document.getElementById('xpBar');
+    if (xpBar) xpBar.style.width = limitar((xpAtual / xpNecessario) * 100, 0, 100) + '%';
+    const xpText = document.getElementById('petXpText');
+    if (xpText) xpText.textContent = `${xpAtual}/${xpNecessario}`;
+
+    const estatisticas = [
+      { chave: 'fome', id: 'Fome', inverter: true },
+      { chave: 'felicidade', id: 'Felicidade' },
+      { chave: 'energia', id: 'Energia' },
+      { chave: 'saude', id: 'Saude' },
+      { chave: 'higiene', id: 'Higiene' },
+      { chave: 'vinculo', id: 'Vinculo', corBaixa: '#ff00ff' }
+    ];
+    estatisticas.forEach(({ chave, id, inverter, corBaixa }) => {
+      const valor = this.pet[chave];
+      const txt = document.getElementById('stat' + id);
+      if (txt) txt.textContent = Math.floor(valor);
+      const bar = document.getElementById('bar' + id);
+      if (!bar) return;
+      bar.style.width = limitar(valor, 0, 100) + '%';
+      const ruim = inverter ? valor > 70 : valor < 30;
+      const medio = inverter ? valor > 40 : valor < 60;
+      if (ruim) bar.style.background = corBaixa || '#ff0044';
+      else if (medio) bar.style.background = '#ffcc00';
+      else bar.style.background = cor;
+    });
+
+    this.atualizarHumor();
+
+    if (!vivo && !this.morteRegistrada) {
+      this.tratarMorte();
+    }
+  }
+
+  atualizarHumor() {
+    const el = document.getElementById('petHumor');
+    if (!el) return;
+    if (!this.pet.vivo) {
+      el.textContent = `Não está mais entre nós... (causa: ${this.pet.causaMorte || 'desconhecida'})`;
+      return;
+    }
+    let texto = this.falaAtual && Date.now() < this.falaAte
+      ? this.falaAtual
+      : (this.pensamento || this.pet.getHumor());
+    if (texto.length > 105) texto = texto.slice(0, 102) + '…';
+    el.textContent = texto;
+  }
+
+  falar(texto, duracaoMs = 7000) {
+    if (!texto) return;
+    this.falaAtual = texto;
+    this.falaAte = Date.now() + duracaoMs;
+    this.atualizarHumor();
+  }
+
+  mostrarReacao(emoji) {
+    const area = document.getElementById('petReacoes');
+    if (!area) return;
+    const span = document.createElement('span');
+    span.className = 'pet-reacao';
+    span.textContent = emoji;
+    span.style.left = (30 + Math.random() * 40) + '%';
+    area.appendChild(span);
+    setTimeout(() => span.remove(), 950);
+  }
+
+  agitarPet() {
+    const screen = document.getElementById('petScreen');
+    if (!screen) return;
+    screen.classList.remove('shake');
+    void screen.offsetWidth;
+    screen.classList.add('shake');
+    setTimeout(() => screen.classList.remove('shake'), 450);
+  }
+
+  destacarNivel() {
+    const screen = document.getElementById('petScreen');
+    if (!screen) return;
+    screen.classList.remove('nivel-up');
+    void screen.offsetWidth;
+    screen.classList.add('nivel-up');
+    setTimeout(() => screen.classList.remove('nivel-up'), 950);
+  }
+
+  adicionarMensagemChat(quem, texto, rolar = true) {
+    const chat = document.getElementById('petChatMessages');
+    if (!chat) return;
+    const div = document.createElement('div');
+    div.className = 'pet-chat-msg ' + (quem === 'user' ? 'user' : 'pet');
+    const strong = document.createElement('strong');
+    strong.textContent = (quem === 'user' ? 'Você' : this.pet.nome) + ':';
+    div.appendChild(strong);
+    div.appendChild(document.createTextNode(' ' + texto));
+    chat.appendChild(div);
+    if (rolar) chat.scrollTop = chat.scrollHeight;
+  }
+
+  adicionarEfeitosChat(efeitos) {
+    const chat = document.getElementById('petChatMessages');
+    if (!chat) return;
+    const div = document.createElement('div');
+    div.className = 'pet-chat-efeito';
+    div.textContent = '· ' + efeitos.join(' · ');
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  renderizarChat() {
+    const chat = document.getElementById('petChatMessages');
+    if (!chat) return;
+    chat.textContent = '';
+    this.mente.historico.forEach(m => this.adicionarMensagemChat(m.quem, m.texto, false));
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  atualizarBotoes() {
+    const vivo = this.pet.vivo;
+    document.querySelectorAll('.pet-btn').forEach(b => { b.disabled = !vivo; });
+    const input = document.getElementById('petChatInput');
+    const btn = document.getElementById('petChatEnviar');
+    if (input) input.disabled = !vivo;
+    if (btn) btn.disabled = !vivo;
+  }
+
+  tratarMorte() {
+    if (this.morteRegistrada) return;
+    this.morteRegistrada = true;
+    this.parar();
+    this.atualizarBotoes();
+    this.log(`O pet morreu... ⚰️ (causa: ${this.pet.causaMorte || 'cuidados insuficientes'}). Use "Novo pet" para recomeçar.`);
+    if (typeof ui !== 'undefined' && ui.mostrarNotificacao) {
+      ui.mostrarNotificacao('Seu pet morreu... ⚰️', 'erro');
+    }
+    this.salvar();
+  }
+
+  log(msg) {
+    const log = document.getElementById('petLog');
+    if (!log) return;
+    const div = document.createElement('div');
+    div.textContent = '[' + new Date().toLocaleTimeString('pt-BR', { hour12: false }) + '] ' + msg;
+    log.appendChild(div);
+    while (log.childElementCount > 80) log.removeChild(log.firstElementChild);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  parar() {
+    this.ativo = false;
+    if (this.interval) clearInterval(this.interval);
+    this.interval = null;
+  }
+
+  salvar() {
+    if (!this.aoMudar) return;
+    this.aoMudar({ pet: this.pet.toJSON(), mente: this.mente.toJSON() });
+  }
+
+  reiniciar() {
+    if (this.pet.vivo && typeof window !== 'undefined' && typeof window.confirm === 'function') {
+      const ok = window.confirm('Começar um novo pet? O progresso e as conversas atuais serão perdidos.');
+      if (!ok) return;
+    }
+    this.parar();
+    this.pet = new Pet({ nome: 'Cyber', especie: this.especieId });
+    this.mente = new MentePet(this.especieId);
+    this.emojiFrame = 0;
+    this.ticks = 0;
+    this.morteRegistrada = false;
+    this.avisoAusencia = null;
+    this.falaAtual = null;
+    this.falaAte = 0;
+    this.pensamento = '';
+
+    const screen = document.getElementById('petScreen');
+    if (screen) screen.classList.remove('morto', 'shake', 'nivel-up');
+    const chat = document.getElementById('petChatMessages');
+    if (chat) chat.textContent = '';
+
+    this.log('Um novo pet nasceu! 🎉');
+    this.atualizarBotoes();
+    this.render();
+    const oi = this.mente.saudacaoInicial(this.pet);
+    this.mente.registrar('pet', oi);
+    this.adicionarMensagemChat('pet', oi, false);
+    this.falar(oi, 9000);
+    this.iniciarLoop();
+    if (typeof ui !== 'undefined' && ui.mostrarNotificacao) {
+      ui.mostrarNotificacao('Um novo pet nasceu! 🎉', 'sucesso');
+    }
+    this.salvar();
+  }
+}
+
+window.sim = null;

@@ -1,0 +1,381 @@
+/* ============================================================
+   CYBERPUNK PET - Classe Pet e Espécies
+   ============================================================ */
+
+function limitar(valor, min = 0, max = 100) {
+  return Math.max(min, Math.min(max, valor));
+}
+
+function formatarDuracao(segundos) {
+  const s = Math.max(0, Math.round(segundos));
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.round(s / 60)} min`;
+  if (s < 86400) return `${(s / 3600).toFixed(1)} h`;
+  return `${(s / 86400).toFixed(1)} dias`;
+}
+
+const TRACOS_PADRAO = {
+  fome: 1,
+  felicidade: 1,
+  energia: 1,
+  higiene: 1,
+  brincar: 1,
+  dormir: 1
+};
+
+const ESPECIES = {
+  tamagotchi: {
+    nome: 'Tamagotchi',
+    cor: '#0aff0a',
+    corSec: '#00f3ff',
+    desc: 'O clássico bichinho digital. Equilibrado, carinhoso e otimista.',
+    personalidade: 'fofo, carente e otimista',
+    tracos: { fome: 1, felicidade: 1, energia: 1, higiene: 1, brincar: 1, dormir: 1 },
+    emoji: {
+      feliz: ['^_^', '<(｡◕‿◕｡)>', '(ᵔᴥᵔ)'],
+      triste: ['T_T', '(｡•́︿•̀｡)', '(╥﹏╥)'],
+      doente: ['x_x', '(╥﹏╥)', '(≧Д≦)'],
+      sujo: ['(¬_¬)', '(°_°)', '(ー_ー;)'],
+      cansado: ['-_-', 'o_o', '(｡-_-｡)'],
+      neutro: ['-_-', 'o_o', '(¬_¬)'],
+      morto: ['x_x', '†_†']
+    }
+  },
+  dragao: {
+    nome: 'Dragão',
+    cor: '#ff00ff',
+    corSec: '#cc00ff',
+    desc: 'Valente e brincalhão. Tem muita energia, mas sente fome rápido.',
+    personalidade: 'corajoso, orgulhoso e brincalhão',
+    tracos: { fome: 1.3, felicidade: 1.15, energia: 0.8, higiene: 1, brincar: 1.25, dormir: 1 },
+    emoji: {
+      feliz: ['🐉', '🐉🔥', '🐉✨'],
+      triste: ['🐉💤', '🐉😢', '🐉😞'],
+      doente: ['🐉🤒', '🐉🤕', '🐉🤧'],
+      sujo: ['🐉💩', '🐉😒', '🐉🙄'],
+      cansado: ['🐉😴', '🐉💤', '🐉😪'],
+      neutro: ['🐉', '🐉👀', '🐉🧊'],
+      morto: ['🐉💀', '🐉🪦', '🐉⚰️']
+    }
+  },
+  robo: {
+    nome: 'Robô',
+    cor: '#00f3ff',
+    corSec: '#00ccff',
+    desc: 'Cibernético e curioso. Quase não sente fome, mas a bateria consome rápido.',
+    personalidade: 'lógico, curioso e leal (aprendendo a sentir)',
+    tracos: { fome: 0.35, felicidade: 0.85, energia: 1.4, higiene: 0.7, brincar: 1, dormir: 1.2 },
+    emoji: {
+      feliz: ['🤖', '🤖⚡', '🤖✨'],
+      triste: ['🤖🔋', '🤖😐', '🤖📉'],
+      doente: ['🤖⚠️', '🤖🛠️', '🤖🔴'],
+      sujo: ['🤖🧼', '🤖🧽', '🤖🧹'],
+      cansado: ['🤖🔌', '🤖💤', '🤖🔋'],
+      neutro: ['🤖', '🤖🔧', '🤖⚙️'],
+      morto: ['🤖💀', '🤖💥', '🤖📴']
+    }
+  },
+  gato: {
+    nome: 'Gato Cibernético',
+    cor: '#ffcc00',
+    corSec: '#ffaa00',
+    desc: 'Independente e dorminhoco. Recupera muita energia no cochilo.',
+    personalidade: 'independente, sarcástico e afetuoso do jeito dele',
+    tracos: { fome: 1, felicidade: 1.1, energia: 0.7, higiene: 0.9, brincar: 1, dormir: 1.6 },
+    emoji: {
+      feliz: ['😺', '😸', '😻'],
+      triste: ['🙀', '😾', '😿'],
+      doente: ['😽', '😿', '😺🤒'],
+      sujo: ['😿', '😾', '😼'],
+      cansado: ['😺💤', '😸😴', '😴'],
+      neutro: ['😺', '😸', '😐'],
+      morto: ['😿💀', '😾💀', '😺💀']
+    }
+  }
+};
+
+function getEspecie(id) {
+  return ESPECIES[id] || ESPECIES.tamagotchi;
+}
+
+function getTracos(id) {
+  return { ...TRACOS_PADRAO, ...(getEspecie(id).tracos || {}) };
+}
+
+class Pet {
+  constructor({
+    nome = 'Cyber',
+    especie = 'tamagotchi',
+    fome = 50,
+    felicidade = 60,
+    energia = 60,
+    saude = 100,
+    higiene = 60,
+    vinculo = 10
+  } = {}) {
+    this.nome = nome;
+    this.especie = ESPECIES[especie] ? especie : 'tamagotchi';
+    this.fome = limitar(fome);           // 0 = cheio, 100 = faminto
+    this.felicidade = limitar(felicidade); // 0 = triste, 100 = feliz
+    this.energia = limitar(energia);     // 0 = cansado, 100 = cheio de energia
+    this.saude = limitar(saude);         // 0 = doente, 100 = saudável
+    this.higiene = limitar(higiene);     // 0 = sujo, 100 = limpo
+    this.vinculo = limitar(vinculo);     // 0 = distante, 100 = melhor amigo
+    this.vivo = true;
+    this.idade = 0;
+    this.nivel = 1;
+    this.xp = 0;
+    this.causaMorte = null;
+    this.acoes = { alimentar: 0, brincar: 0, dormir: 0, limpar: 0, carinho: 0, remedio: 0, conversar: 0 };
+    this.ultimaInteracao = Date.now();
+  }
+
+  get tracos() {
+    return getTracos(this.especie);
+  }
+
+  get xpNecessario() {
+    return this.nivel * 100;
+  }
+
+  /* O pet é resistente: só adoece com negligência prolongada.
+     A saúde cai devagar e volta sozinha quando os cuidados estão em dia.
+     O decaimento é calculado em passos de 1s para que decair(600) seja
+     equivalente a 600 chamadas de decair(1). */
+  decair(segundos = 1, envelhecer = true, permitirMorte = true) {
+    if (!this.vivo || segundos <= 0) return;
+    const t = this.tracos;
+    if (envelhecer) this.idade += 0.01 * segundos;
+
+    let restante = segundos;
+    while (restante > 0 && this.vivo) {
+      const s = Math.min(restante, 1);
+      restante -= s;
+
+      this.fome = limitar(this.fome + 0.4 * t.fome * s);
+      this.felicidade = limitar(this.felicidade - 0.24 * t.felicidade * s);
+      this.energia = limitar(this.energia - 0.2 * t.energia * s);
+      this.higiene = limitar(this.higiene - 0.15 * t.higiene * s);
+
+      let dano = 0;
+      if (this.fome > 95) dano += 0.07;
+      if (this.higiene < 10) dano += 0.05;
+      if (this.energia <= 0) dano += 0.04;
+      if (this.felicidade <= 0) dano += 0.03;
+
+      if (dano > 0) {
+        this.saude = limitar(this.saude - dano * s);
+      } else if (this.saude < 100 && this.fome < 55 && this.felicidade > 45 && this.energia > 25 && this.higiene > 45) {
+        this.saude = limitar(this.saude + 0.12 * s);
+      }
+
+      if (this.saude <= 0) {
+        if (!permitirMorte) {
+          // Offline o pet nunca morre: fica no limite e precisa de cuidados ao voltar.
+          this.saude = 5;
+          return;
+        }
+        this.saude = 0;
+        this.vivo = false;
+        if (this.fome > 95) this.causaMorte = 'fome';
+        else if (this.energia <= 0) this.causaMorte = 'exaustão';
+        else if (this.higiene < 10) this.causaMorte = 'falta de higiene';
+        else if (this.felicidade <= 0) this.causaMorte = 'tristeza';
+        else this.causaMorte = 'doença';
+        return;
+      }
+    }
+  }
+
+  registrarAcao(nome) {
+    this.acoes[nome] = (this.acoes[nome] || 0) + 1;
+    this.ultimaInteracao = Date.now();
+  }
+
+  ganharXP(qtd = 0) {
+    if (qtd <= 0) return 0;
+    this.xp += qtd;
+    let subiu = 0;
+    while (this.xp >= this.xpNecessario) {
+      this.xp -= this.xpNecessario;
+      this.nivel++;
+      subiu++;
+      // Bônus de nível
+      this.fome = limitar(this.fome - 10);
+      this.felicidade = limitar(this.felicidade + 10);
+      this.energia = limitar(this.energia + 10);
+    }
+    return subiu;
+  }
+
+  sucesso(msg, xp = 0, vinculo = 0) {
+    if (vinculo) this.vinculo = limitar(this.vinculo + vinculo);
+    const niveis = this.ganharXP(xp);
+    return { ok: true, msg, xp, niveis };
+  }
+
+  falha(msg) {
+    return { ok: false, msg, xp: 0, niveis: 0 };
+  }
+
+  alimentar() {
+    if (!this.vivo) return this.falha('O pet não está mais vivo.');
+    if (this.fome <= 2) return this.falha('O pet já está de barriga cheia. 🥴');
+    this.fome = limitar(this.fome - 30);
+    this.felicidade = limitar(this.felicidade + 8);
+    this.registrarAcao('alimentar');
+    return this.sucesso('🍔 Alimentado! Fome -30, Felicidade +8', 5, 2);
+  }
+
+  brincar() {
+    if (!this.vivo) return this.falha('O pet não está mais vivo.');
+    if (this.energia < 15) return this.falha('Cansado demais para brincar. Tente dormir antes. 😴');
+    const bonus = Math.round(18 * this.tracos.brincar);
+    this.felicidade = limitar(this.felicidade + bonus);
+    this.fome = limitar(this.fome + 12);
+    this.energia = limitar(this.energia - 15);
+    this.higiene = limitar(this.higiene - 5);
+    this.registrarAcao('brincar');
+    return this.sucesso(`🎮 Brincou bastante! Felicidade +${bonus}, Fome +12, Energia -15`, 10, 4);
+  }
+
+  dormir() {
+    if (!this.vivo) return this.falha('O pet não está mais vivo.');
+    if (this.energia >= 98) return this.falha('O pet não está com sono agora.');
+    const bonus = Math.round(40 * this.tracos.dormir);
+    this.energia = limitar(this.energia + bonus);
+    this.fome = limitar(this.fome + 8);
+    this.felicidade = limitar(this.felicidade + 5);
+    this.registrarAcao('dormir');
+    return this.sucesso(`😴 Cochilo revigorante! Energia +${bonus}`, 2, 1);
+  }
+
+  limpar() {
+    if (!this.vivo) return this.falha('O pet não está mais vivo.');
+    if (this.higiene >= 98) return this.falha('O pet já está limpinho. 🧼');
+    this.higiene = limitar(this.higiene + 40);
+    this.felicidade = limitar(this.felicidade + 8);
+    this.energia = limitar(this.energia - 5);
+    this.registrarAcao('limpar');
+    return this.sucesso('🧼 Banho tomado! Higiene +40, Felicidade +8', 4, 2);
+  }
+
+  carinho() {
+    if (!this.vivo) return this.falha('O pet não está mais vivo.');
+    if (this.felicidade >= 100) return this.falha('O pet já está transbordando de felicidade! 💖');
+    this.felicidade = limitar(this.felicidade + 15);
+    this.registrarAcao('carinho');
+    return this.sucesso('🤗 Carinho recebido! Felicidade +15', 3, 4);
+  }
+
+  remedio() {
+    if (!this.vivo) return this.falha('O pet não está mais vivo.');
+    const precisa = this.saude < 98 || this.fome > 95 || this.higiene < 10 || this.energia <= 0 || this.felicidade <= 0;
+    if (!precisa) return this.falha('O pet não precisa de remédio agora.');
+    this.saude = limitar(this.saude + 25);
+    this.felicidade = limitar(this.felicidade - 8); // não gosta de remédio
+    this.fome = limitar(this.fome - 5);
+    this.registrarAcao('remedio');
+    return this.sucesso('💊 Remédio tomado! Saúde +25 (ele não gostou muito... Felicidade -8)', 3, 0);
+  }
+
+  /* Ajusta estatísticas de forma genérica (usado pela conversa com a IA). */
+  ajustar(efeitos = {}) {
+    const aplicados = {};
+    ['fome', 'felicidade', 'energia', 'saude', 'higiene', 'vinculo'].forEach(chave => {
+      const delta = efeitos[chave];
+      if (typeof delta !== 'number' || !delta) return;
+      const antes = this[chave];
+      this[chave] = limitar(this[chave] + delta);
+      const real = this[chave] - antes;
+      if (real !== 0) aplicados[chave] = real;
+    });
+    return aplicados;
+  }
+
+  getEmocao() {
+    if (!this.vivo) return 'morto';
+    if (this.saude < 35) return 'doente';
+    if (this.fome > 80) return 'faminto';
+    if (this.energia < 22) return 'cansado';
+    if (this.higiene < 25) return 'sujo';
+    if (this.felicidade < 30) return 'triste';
+    if (this.felicidade < 50) return 'entediado';
+    if (this.felicidade > 72 && this.fome < 65 && this.energia > 45) return 'feliz';
+    return 'neutro';
+  }
+
+  getExpressao() {
+    if (!this.vivo) return 'morto';
+    if (this.saude < 35 || this.fome > 85) return 'doente';
+    if (this.higiene < 25) return 'sujo';
+    if (this.energia < 22) return 'cansado';
+    if (this.felicidade < 30) return 'triste';
+    if (this.felicidade > 70 && this.energia > 50 && this.saude > 65 && this.fome < 65) return 'feliz';
+    return 'neutro';
+  }
+
+  getHumor() {
+    if (!this.vivo) return 'Não está mais entre nós...';
+    const humores = {
+      feliz: 'Feliz da vida! ✨',
+      triste: 'Meio triste... precisa de carinho.',
+      doente: 'Não está se sentindo bem...',
+      sujo: 'Precisa de um banho! 🧼',
+      cansado: 'Com sono... que tal dormir? 😴',
+      neutro: 'Tranquilo, só curtindo a companhia.'
+    };
+    return humores[this.getExpressao()] || humores.neutro;
+  }
+
+  toJSON() {
+    return {
+      nome: this.nome,
+      especie: this.especie,
+      fome: +this.fome.toFixed(2),
+      felicidade: +this.felicidade.toFixed(2),
+      energia: +this.energia.toFixed(2),
+      saude: +this.saude.toFixed(2),
+      higiene: +this.higiene.toFixed(2),
+      vinculo: +this.vinculo.toFixed(2),
+      vivo: this.vivo,
+      idade: +this.idade.toFixed(3),
+      nivel: this.nivel,
+      xp: +this.xp.toFixed(2),
+      causaMorte: this.causaMorte,
+      acoes: { ...this.acoes }
+    };
+  }
+
+  static fromJSON(obj) {
+    if (!obj || typeof obj !== 'object') return new Pet();
+    const pet = new Pet({
+      nome: typeof obj.nome === 'string' && obj.nome.trim() ? obj.nome.trim().slice(0, 20) : 'Cyber',
+      especie: obj.especie
+    });
+    ['fome', 'felicidade', 'energia', 'saude', 'higiene', 'vinculo'].forEach(k => {
+      if (Number.isFinite(obj[k])) pet[k] = limitar(obj[k]);
+    });
+    if (Number.isFinite(obj.idade) && obj.idade >= 0) pet.idade = obj.idade;
+    if (Number.isFinite(obj.nivel) && obj.nivel >= 1) pet.nivel = Math.floor(obj.nivel);
+    if (Number.isFinite(obj.xp) && obj.xp >= 0) pet.xp = obj.xp;
+    pet.vivo = obj.vivo !== false && pet.saude > 0;
+    pet.causaMorte = typeof obj.causaMorte === 'string' ? obj.causaMorte : null;
+    if (obj.acoes && typeof obj.acoes === 'object') {
+      Object.keys(pet.acoes).forEach(k => {
+        if (Number.isFinite(obj.acoes[k]) && obj.acoes[k] >= 0) pet.acoes[k] = Math.floor(obj.acoes[k]);
+      });
+    }
+    return pet;
+  }
+}
+
+/**
+ * Retorna o emoji da expressão. frame é um índice opcional para animação.
+ * Sem frame, retorna sempre o primeiro (estável, não piscando).
+ */
+function getEmoji(especieId, expressao, frame = 0) {
+  const especie = getEspecie(especieId);
+  const lista = especie.emoji[expressao] || especie.emoji.neutro;
+  return lista[frame % lista.length];
+}

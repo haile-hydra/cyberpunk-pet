@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cyberpunk Pet // Escolha seu bichinho</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/cyberpunk.css">
+</head>
+<body>
+
+  <canvas id="matrix" aria-hidden="true"></canvas>
+  <div class="grid" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <div class="container">
+    <header>
+      <div class="logo">CYBER<span>PUNK</span>PET</div>
+      <nav>
+        <a href="#" data-show="home" class="nav-link active" id="nav-home">Início</a>
+        <a href="#" data-show="simulador" class="nav-link" id="nav-simulador">Simulador</a>
+        <a href="#" data-show="codigo" class="nav-link" id="nav-codigo">Código</a>
+        <a href="#" data-show="ia" class="nav-link" id="nav-ia">IA</a>
+      </nav>
+    </header>
+
+    <!-- SELEÇÃO DE BICHINHO (Início) -->
+    <section id="home" class="section active">
+      <div class="hero">
+        <h1>Escolha seu<br>bichinho digital</h1>
+        <p class="subtitle">Crie, converse e cuide do seu companheiro Tamagotchi cyberpunk. Ele pensa, sente e lembra de você!</p>
+        <div class="btns">
+          <a href="#" data-show="simulador" class="btn magenta">Ir para o simulador</a>
+          <a href="#" data-show="codigo" class="btn green">Programar</a>
+        </div>
+      </div>
+
+      <div class="section-title">Espécies disponíveis</div>
+      <div id="especieGrid" class="grid-cards"></div>
+
+      <div style="text-align:center; margin-top:30px;">
+        <p class="desc">Clique em "Escolher" no bichinho que quiser, depois vá para o SIMULADOR conversar e cuidar dele.</p>
+      </div>
+    </section>
+
+    <!-- SIMULADOR -->
+    <section id="simulador" class="section">
+      <div class="section-title">Simulador // Cuide e converse com seu pet</div>
+      <p class="desc">As estatísticas mudam com o tempo, mas seu pet é resistente e não morre fácil. Interaja pelos botões (ou teclas 1–6) e converse com ele no chat! Seu progresso é salvo automaticamente.</p>
+
+      <div class="chaveiro-display">
+        <div class="pet-header">
+          <span id="petNome" class="pet-nome">Cyber</span>
+          <span id="petEspecie" class="pet-especie">Tamagotchi</span>
+          <span class="pet-idade" id="petIdade">0.0 dias</span>
+          <span class="pet-nivel-label">Nível <span id="petNivel">1</span></span>
+        </div>
+        <div class="pet-screen" id="petScreen">
+          <span id="petEmoji" class="pet-emoji">^_^</span>
+          <span id="petReacoes" class="pet-reacoes" aria-hidden="true"></span>
+          <span id="petHumor" class="pet-humor">Pet inicializado.</span>
+        </div>
+        <div class="pet-stats">
+          <div class="stat"><span class="stat-label">Fome</span><span class="stat-value" id="statFome">50</span><div class="stat-bar"><div class="stat-fill" id="barFome" style="width:50%"></div></div></div>
+          <div class="stat"><span class="stat-label">Felicidade</span><span class="stat-value" id="statFelicidade">60</span><div class="stat-bar"><div class="stat-fill" id="barFelicidade" style="width:60%"></div></div></div>
+          <div class="stat"><span class="stat-label">Energia</span><span class="stat-value" id="statEnergia">60</span><div class="stat-bar"><div class="stat-fill" id="barEnergia" style="width:60%"></div></div></div>
+          <div class="stat"><span class="stat-label">Saúde</span><span class="stat-value" id="statSaude">100</span><div class="stat-bar"><div class="stat-fill" id="barSaude" style="width:100%"></div></div></div>
+          <div class="stat"><span class="stat-label">Higiene</span><span class="stat-value" id="statHigiene">60</span><div class="stat-bar"><div class="stat-fill" id="barHigiene" style="width:60%"></div></div></div>
+          <div class="stat"><span class="stat-label">Vínculo</span><span class="stat-value" id="statVinculo">10</span><div class="stat-bar"><div class="stat-fill" id="barVinculo" style="width:10%"></div></div></div>
+        </div>
+        <div class="pet-xp">
+          <div style="display:flex;justify-content:space-between;font-size:0.7rem;margin-bottom:4px;">
+            <span style="color:#ff00ff">XP</span><span id="petXpText">0/100</span>
+          </div>
+          <div class="stat-bar"><div class="stat-fill" id="xpBar" style="width:0%;background:#ff00ff"></div></div>
+        </div>
+        <div class="pet-controls">
+          <button type="button" class="pet-btn" data-acao="comer" title="Atalho: tecla 1">🍔 Alimentar <kbd>1</kbd></button>
+          <button type="button" class="pet-btn" data-acao="brincar" title="Atalho: tecla 2">🎮 Brincar <kbd>2</kbd></button>
+          <button type="button" class="pet-btn" data-acao="dormir" title="Atalho: tecla 3">😴 Dormir <kbd>3</kbd></button>
+          <button type="button" class="pet-btn" data-acao="limpar" title="Atalho: tecla 4">🧼 Limpar <kbd>4</kbd></button>
+          <button type="button" class="pet-btn" data-acao="carinho" title="Atalho: tecla 5">🤗 Carinho <kbd>5</kbd></button>
+          <button type="button" class="pet-btn" data-acao="remedio" title="Atalho: tecla 6">💊 Remédio <kbd>6</kbd></button>
+        </div>
+
+        <div class="pet-chat">
+          <div class="pet-chat-titulo">💬 Converse com seu pet <span>(ele pensa, sente e lembra!)</span></div>
+          <div class="pet-chat-messages" id="petChatMessages" aria-live="polite"></div>
+          <div class="pet-chat-sugestoes">
+            <button type="button" class="chip" data-pet-sugestao="Oi!">Oi!</button>
+            <button type="button" class="chip" data-pet-sugestao="Como você está?">Como está?</button>
+            <button type="button" class="chip" data-pet-sugestao="Vamos brincar?">Brincar</button>
+            <button type="button" class="chip" data-pet-sugestao="Você está com fome?">Com fome?</button>
+            <button type="button" class="chip" data-pet-sugestao="Me conte uma piada">Piada</button>
+          </div>
+          <div class="pet-chat-input-area">
+            <input type="text" id="petChatInput" class="pet-chat-input" placeholder="Diga algo para seu pet..." autocomplete="off" maxlength="500">
+            <button type="button" id="petChatEnviar" class="btn green pet-chat-btn">Enviar</button>
+          </div>
+        </div>
+
+        <div class="pet-log" id="petLog" aria-live="polite"><div>[Sistema] Pet inicializado.</div></div>
+        <div style="margin-top:12px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+          <button type="button" id="btnNovoPet" class="btn" style="font-size:0.75rem;padding:8px 16px">⟳ Novo pet</button>
+          <a href="#" data-show="home" class="btn" style="font-size:0.75rem;padding:8px 16px">🔙 Trocar espécie</a>
+        </div>
+      </div>
+      <div style="margin-top:20px; text-align:center;">
+        <a href="#" data-show="codigo" class="btn">Editar código do pet</a>
+        <a href="#" data-show="ia" class="btn magenta">Consultar IA</a>
+      </div>
+    </section>
+
+    <!-- CÓDIGO -->
+    <section id="codigo" class="section">
+      <div class="section-title">Editor de código // Programe seu pet</div>
+      <p class="desc">Escreva Arduino/C++. O upload valida a sintaxe básica e envia o novo comportamento ao chaveiro virtual.</p>
+      <div class="code-area">
+        <div class="code-panel">
+          <textarea class="code-input" id="codeInput" spellcheck="false">#include &lt;Adafruit_SSD1306.h&gt;
+#include &lt;Wire.h&gt;
+
+Adafruit_SSD1306 display(128, 64, &amp;Wire, -1);
+
+int fome = 50;
+int felicidade = 50;
+int energia = 50;
+
+void setup() {
+  display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  pinMode(2, INPUT_PULLUP);
+  pinMode(4, INPUT_PULLUP);
+  Serial.begin(115200);
+}
+
+void loop() {
+  display.clearDisplay();
+  display.setTextSize(2);
+  display.setTextColor(WHITE);
+  display.setCursor(30, 20);
+  display.println("^_^");
+  display.display();
+
+  if (digitalRead(2) == LOW) {
+    felicidade += 10;
+    Serial.println("Pet esta feliz!");
+  }
+
+  fome -= 1;
+  energia -= 1;
+
+  delay(1000);
+}</textarea>
+          <div class="code-stats" id="codeStats"></div>
+        </div>
+        <div class="code-panel output-panel">
+          <div class="code-output" id="codeOutput">
+            <div>&gt; Sistema pronto.</div>
+            <div>&gt; Clique em UPLOAD para compilar.</div>
+          </div>
+          <div class="code-btns">
+            <button type="button" class="btn green" id="btnUpload">Upload para chaveiro</button>
+            <button type="button" class="btn" id="btnLimpar">Limpar</button>
+            <button type="button" class="btn magenta" id="btnExemplo">Restaurar exemplo</button>
+          </div>
+        </div>
+      </div>
+      <div class="terminal-box" id="terminalLog" aria-live="polite">
+        <div class="terminal-line"><span class="log-info">[LOG]</span> Ambiente de programação iniciado.</div>
+      </div>
+    </section>
+
+    <!-- IA -->
+    <section id="ia" class="section">
+      <div class="section-title">IA Integrada // Assistente e companheiro</div>
+      <p class="desc">Pergunte sobre programação, hardware, dicas ou status do pet. Para bater papo com o próprio bichinho, use o chat dentro do Simulador!</p>
+      <div class="ai-chat">
+        <div class="chat-messages" id="chatMessages" aria-live="polite">
+          <div class="chat-msg ai"><strong>IA:</strong> Olá! Posso ajudar com código ESP32, montagem do hardware, status e dicas do seu pet. Você também pode conversar diretamente com ele no Simulador. 🐾</div>
+        </div>
+        <div class="chat-sugestoes">
+          <button type="button" class="chip" data-sugestao="Como está meu pet?">Status do pet</button>
+          <button type="button" class="chip" data-sugestao="Me dê uma dica">Dica</button>
+          <button type="button" class="chip" data-sugestao="Quais são as diferenças entre as espécies?">Espécies</button>
+          <button type="button" class="chip" data-sugestao="Como montar o hardware?">Hardware</button>
+        </div>
+        <div class="chat-input-area">
+          <input type="text" class="chat-input" id="chatInput" placeholder="Pergunte algo..." autocomplete="off" maxlength="500">
+          <button type="button" class="btn green" id="btnEnviarChatIA">Enviar</button>
+        </div>
+      </div>
+      <div style="margin-top:15px; text-align:center;">
+        <button type="button" class="btn magenta" id="btnGerarCodigo">Gerar código com IA</button>
+        <button type="button" class="btn" id="btnLimparChat">Limpar chat</button>
+        <a href="#" data-show="simulador" class="btn green">Conversar com meu pet</a>
+      </div>
+    </section>
+  </div>
+
+<script src="js/matrix.js"></script>
+<script src="js/pet.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/simulator.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
