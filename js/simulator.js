@@ -249,7 +249,7 @@ class Simulator {
     const parsed = LLM.parseMood(raw);
     // apply mood effects lightly
     const efeitos = [];
-    if (texto.length > 0) {
+    if (texto.length > 0 && typeof pet.conversar === 'function') {
       const res = pet.conversar(texto, 120); // gives bond/xp
       if (res && res.niveis) efeitos.push(`+XP`);
     }

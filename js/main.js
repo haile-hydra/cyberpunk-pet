@@ -612,13 +612,6 @@ const app = {
       });
     });
 
-    const btnNovo = document.getElementById('btnNovoPet');
-    if (btnNovo) {
-      btnNovo.addEventListener('click', () => {
-        if (window.sim) window.sim.reiniciar();
-      });
-    }
-
     const input = document.getElementById('petChatInput');
     const btnEnviar = document.getElementById('petChatEnviar');
     const enviar = (textoForcado) => {
@@ -1049,7 +1042,7 @@ const app = {
     bind('menuOpenQuests', ()=>{ this.closeMenu(); this.openQuests(); });
     bind('menuOpenStatus', ()=>{ this.closeMenu(); this.openStatus(); });
     bind('menuOpenSettings', ()=>{ this.closeMenu(); this.openSettings(); });
-    bind('menuNovoPet', ()=>{ this.closeMenu(); if(window.sim && typeof window.sim.novoPet==='function') window.sim.novoPet(); });
+    bind('menuNovoPet', ()=>{ this.closeMenu(); if(window.sim && typeof window.sim.reiniciar==='function') window.sim.reiniciar(); });
 
     // modal
     bind('modalClose', ()=>this.closeModal());
@@ -1200,7 +1193,7 @@ const app = {
     wrap.appendChild(box);
     const actions = document.createElement('div'); actions.className='status-actions';
     const novo = document.createElement('button'); novo.className='btn'; novo.type='button'; novo.textContent = typeof t==='function'?t('sim.newPet'):'⟳ Novo pet';
-    novo.addEventListener('click', ()=>{ this.closeModal(); if(window.sim) window.sim.novoPet(); });
+    novo.addEventListener('click', ()=>{ this.closeModal(); if(window.sim) window.sim.reiniciar(); });
     const trocar = document.createElement('button'); trocar.className='btn'; trocar.type='button'; trocar.textContent = typeof t==='function'?t('sim.back'):'🔙 Trocar espécie';
     trocar.addEventListener('click', ()=>{ this.closeModal(); this.show('home'); });
     actions.append(novo, trocar); wrap.appendChild(actions);

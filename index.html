@@ -40,13 +40,9 @@
       </div>
     </header>
 
-    <!-- hidden numeric values / bars for JS compatibility -->
+    <!-- hidden vitals hook (compat com JS) -->
     <div class="sr-only" aria-hidden="true">
       <div id="vitalsBar"></div>
-      <div id="barFome"></div><div id="barFelicidade"></div><div id="barEnergia"></div><div id="barSaude"></div><div id="barHigiene"></div><div id="barVinculo"></div>
-      <span id="statFome">50</span><span id="statFelicidade">60</span><span id="statEnergia">60</span><span id="statSaude">100</span><span id="statHigiene">60</span><span id="statVinculo">10</span>
-      <span id="petXpText">0/100</span><div id="xpBar" style="width:0%"></div>
-      <span id="petHumor"></span>
     </div>
 
     <!-- MAIN STAGE -->
@@ -72,6 +68,7 @@
           </div>
           <div class="pet-speech" id="petSpeech" aria-live="polite"></div>
           <span id="petAcaoLabel" class="pet-acao-label" aria-live="polite"></span>
+          <span id="stageMoodText" class="pet-acao-label" aria-live="polite"></span>
           <div id="petEmoji" class="pet-emoji pet-emoji-wrap mood-neutro">
             <div class="pet-svg-wrap" id="petSvgWrap"></div>
             <img id="petCustomImg" class="pet-emoji-img" alt="pet" style="display:none" />
@@ -89,6 +86,22 @@
             </div>
           </div>
           <span id="petReacoes" class="pet-reacoes" aria-hidden="true"></span>
+          <span id="petHumor" class="pet-humor" data-i18n="sim.log.init">[Sistema] Pet inicializado.</span>
+        </div>
+
+        <div class="pet-stats">
+          <div class="stat"><span class="stat-label" data-i18n="sim.hunger">Fome</span><span class="stat-value" id="statFome">50</span><div class="stat-bar"><div class="stat-fill" id="barFome" style="width:50%"></div></div></div>
+          <div class="stat"><span class="stat-label" data-i18n="sim.happiness">Felicidade</span><span class="stat-value" id="statFelicidade">60</span><div class="stat-bar"><div class="stat-fill" id="barFelicidade" style="width:60%"></div></div></div>
+          <div class="stat"><span class="stat-label" data-i18n="sim.energy">Energia</span><span class="stat-value" id="statEnergia">60</span><div class="stat-bar"><div class="stat-fill" id="barEnergia" style="width:60%"></div></div></div>
+          <div class="stat"><span class="stat-label" data-i18n="sim.health">Saúde</span><span class="stat-value" id="statSaude">100</span><div class="stat-bar"><div class="stat-fill" id="barSaude" style="width:100%"></div></div></div>
+          <div class="stat"><span class="stat-label" data-i18n="sim.hygiene">Higiene</span><span class="stat-value" id="statHigiene">60</span><div class="stat-bar"><div class="stat-fill" id="barHigiene" style="width:60%"></div></div></div>
+          <div class="stat"><span class="stat-label" data-i18n="sim.bond">Vínculo</span><span class="stat-value" id="statVinculo">10</span><div class="stat-bar"><div class="stat-fill" id="barVinculo" style="width:10%"></div></div></div>
+        </div>
+        <div class="pet-xp">
+          <div style="display:flex;justify-content:space-between;font-size:0.7rem;margin-bottom:4px;">
+            <span style="color:#ff00ff">XP</span><span id="petXpText">0/100</span>
+          </div>
+          <div class="stat-bar"><div class="stat-fill" id="xpBar" style="width:0%;background:#ff00ff"></div></div>
         </div>
 
         <div class="dock" id="actionDock">
@@ -329,7 +342,7 @@ void loop() {
     <span id="petRoomBar"></span>
     <span id="btnToggleChat"></span>
     <div id="petLog"></div>
-    <div id="petPanels"><div id="panelQuests"><span id="questReset"></span></div></div>
+    <div id="petPanels"><div id="panelQuests"><span id="questReset"></span><div id="questList" class="quest-list"></div></div></div>
   </div>
 
 <script src="js/i18n.js"></script>
