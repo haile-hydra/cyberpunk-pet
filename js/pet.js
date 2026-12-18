@@ -8,10 +8,15 @@ function limitar(valor, min = 0, max = 100) {
 
 function formatarDuracao(segundos) {
   const s = Math.max(0, Math.round(segundos));
+  const lang = (typeof I18N !== 'undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
+  const d = lang === 'en' ? { min: 'min', h: 'h', day: 'days', day1: 'day' }
+    : lang === 'es-ES' ? { min: 'min', h: 'h', day: 'días', day1: 'día' }
+    : { min: 'min', h: 'h', day: 'dias', day1: 'dia' };
   if (s < 60) return `${s}s`;
-  if (s < 3600) return `${Math.round(s / 60)} min`;
-  if (s < 86400) return `${(s / 3600).toFixed(1)} h`;
-  return `${(s / 86400).toFixed(1)} dias`;
+  if (s < 3600) return `${Math.round(s / 60)} ${d.min}`;
+  if (s < 86400) return `${(s / 3600).toFixed(1)} ${d.h}`;
+  const days = s / 86400;
+  return `${days.toFixed(1)} ${days < 2 ? d.day1 : d.day}`;
 }
 
 const TRACOS_PADRAO = {
@@ -372,15 +377,16 @@ class Pet {
   }
 
   getHumor() {
-    if (!this.vivo) return 'Não está mais entre nós...';
-    const humores = {
-      feliz: 'Feliz da vida! ✨',
-      triste: 'Meio triste... precisa de carinho.',
-      doente: 'Não está se sentindo bem...',
-      sujo: 'Precisa de um banho! 🧼',
-      cansado: 'Com sono... que tal dormir? 😴',
-      neutro: 'Tranquilo, só curtindo a companhia.'
+    const lang = (typeof I18N !== 'undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
+    if (!this.vivo) {
+      return lang === 'en' ? 'No longer with us...' : lang === 'es-ES' ? 'Ya no está entre nosotros...' : 'Não está mais entre nós...';
+    }
+    const maps = {
+      'pt-BR': { feliz: 'Feliz da vida! ✨', triste: 'Meio triste... precisa de carinho.', doente: 'Não está se sentindo bem...', sujo: 'Precisa de um banho! 🧼', cansado: 'Com sono... que tal dormir? 😴', neutro: 'Tranquilo, só curtindo a companhia.' },
+      'en':    { feliz: 'So happy! ✨', triste: 'A bit sad... needs some affection.', doente: 'Not feeling well...', sujo: 'Needs a bath! 🧼', cansado: 'Sleepy... how about a nap? 😴', neutro: 'Chilling, just enjoying your company.' },
+      'es-ES': { feliz: '¡Feliz de la vida! ✨', triste: 'Un poco triste... necesita mimos.', doente: 'No se siente bien...', sujo: '¡Necesita un baño! 🧼', cansado: 'Con sueño... ¿y si duerme un poco? 😴', neutro: 'Tranquilo, disfrutando de tu compañía.' }
     };
+    const humores = maps[lang] || maps['pt-BR'];
     return humores[this.getExpressao()] || humores.neutro;
   }
 

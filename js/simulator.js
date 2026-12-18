@@ -76,7 +76,13 @@ class Simulator {
         this.renderizarChat();
       }
       if (this.avisoAusencia) {
-        this.log(`Você ficou ${formatarDuracao(this.avisoAusencia.ausencia)} fora. O pet sentiu sua falta (decaimento offline reduzido).`);
+        const lang = (typeof I18N !== 'undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
+        const awayMsg = lang === 'en'
+          ? `You were away for ${formatarDuracao(this.avisoAusencia.ausencia)}. Your pet missed you (offline decay reduced).`
+          : lang === 'es-ES'
+          ? `Estuviste fuera ${formatarDuracao(this.avisoAusencia.ausencia)}. Tu mascota te echó de menos (decadencia offline reducida).`
+          : `Você ficou ${formatarDuracao(this.avisoAusencia.ausencia)} fora. O pet sentiu sua falta (decaimento offline reduzido).`;
+        this.log(awayMsg);
         this.falar(this.mente.falaRetorno(this.pet, this.avisoAusencia.ausencia), 10000);
       } else if (this.mente.mensagens === 0) {
         this.pensamento = this.mente.pensar(this.pet);
@@ -156,7 +162,7 @@ class Simulator {
 
     if (!this.pet.vivo) {
       const resposta = {
-        texto: 'Eu já não estou mais aqui... mas obrigado por lembrar de mim. 💚',
+        texto: (typeof I18N !== 'undefined' && I18N.lang === 'en') ? "I'm no longer here... but thank you for remembering me. 💚" : (typeof I18N !== 'undefined' && I18N.lang === 'es-ES') ? 'Ya no estoy aquí... pero gracias por acordarte de mí. 💚' : 'Eu já não estou mais aqui... mas obrigado por lembrar de mim. 💚',
         icone: '🕊️',
         efeitos: [],
         niveis: 0
@@ -239,7 +245,11 @@ class Simulator {
     if (espEl) espEl.textContent = especie.nome;
 
     const idadeEl = document.getElementById('petIdade');
-    if (idadeEl) idadeEl.textContent = this.pet.idade.toFixed(1) + ' dias';
+    if (idadeEl) {
+      const lang = (typeof I18N !== 'undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
+      const d = lang === 'en' ? 'days' : lang === 'es-ES' ? 'días' : 'dias';
+      idadeEl.textContent = this.pet.idade.toFixed(1) + ' ' + d;
+    }
 
     const nivelEl = document.getElementById('petNivel');
     if (nivelEl) nivelEl.textContent = this.pet.nivel;
@@ -405,7 +415,8 @@ class Simulator {
     const div = document.createElement('div');
     div.className = 'pet-chat-msg ' + (quem === 'user' ? 'user' : 'pet');
     const strong = document.createElement('strong');
-    strong.textContent = (quem === 'user' ? 'Você' : this.pet.nome) + ':';
+    const you = (typeof I18N !== 'undefined' && I18N.lang === 'en') ? 'You' : (typeof I18N !== 'undefined' && I18N.lang === 'es-ES') ? 'Tú' : 'Você';
+    strong.textContent = (quem === 'user' ? you : this.pet.nome) + ':';
     div.appendChild(strong);
     div.appendChild(document.createTextNode(' ' + texto));
     chat.appendChild(div);

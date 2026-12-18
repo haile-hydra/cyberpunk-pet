@@ -769,7 +769,7 @@ const app = {
       out.textContent = '';
       const div = document.createElement('div');
       div.style.color = '#0aff0a';
-      div.textContent = '> Exemplo restaurado. Clique em UPLOAD para enviar.';
+      div.textContent = typeof t==='function' ? (I18N.lang==='en' ? '> Example restored. Click UPLOAD to send.' : I18N.lang==='es-ES' ? '> Ejemplo restaurado. Haz clic en UPLOAD para enviar.' : '> Exemplo restaurado. Clique em UPLOAD para enviar.') : '> Exemplo restaurado. Clique em UPLOAD para enviar.';
       out.appendChild(div);
     }
     ui.logTerminal('Código de exemplo restaurado.');
@@ -838,7 +838,11 @@ const app = {
     if (!pet.vivo) {
       return `😢 ${pet.nome} (${esp.nome}) não está mais vivo... A causa foi ${pet.causaMorte || 'cuidados insuficientes'}. Abra o Simulador e clique em "Novo pet" para recomeçar.`;
     }
-    return `🐾 ${pet.nome} — ${esp.nome} • Nível ${pet.nivel} • ${pet.idade.toFixed(1)} dias • Vínculo ${Math.round(pet.vinculo)}%\n` +
+    const lang = (typeof I18N!=='undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
+    const labels = lang==='en' ? {level:'Level',days:'days',bond:'Bond',hunger:'Hunger',happy:'Happiness',energy:'Energy',health:'Health',hygiene:'Hygiene'}
+      : lang==='es-ES' ? {level:'Nivel',days:'días',bond:'Vínculo',hunger:'Hambre',happy:'Felicidad',energy:'Energía',health:'Salud',hygiene:'Higiene'}
+      : {level:'Nível',days:'dias',bond:'Vínculo',hunger:'Fome',happy:'Felicidade',energy:'Energia',health:'Saúde',hygiene:'Higiene'};
+    return `🐾 ${pet.nome} — ${esp.nome} • ${labels.level} ${pet.nivel} • ${pet.idade.toFixed(1)} ${labels.days} • ${labels.bond} ${Math.round(pet.vinculo)}%\n` +
       `Fome ${Math.round(pet.fome)} | Felicidade ${Math.round(pet.felicidade)} | Energia ${Math.round(pet.energia)} | Saúde ${Math.round(pet.saude)} | Higiene ${Math.round(pet.higiene)}\n` +
       `Humor: ${pet.getHumor()}`;
   },
@@ -1019,11 +1023,11 @@ void loop() {
       l1.style.color = '#ff00ff';
       l1.textContent = '> IA gerou código automaticamente.';
       const l2 = document.createElement('div');
-      l2.textContent = 'Clique em UPLOAD na aba Código para enviar ao chaveiro virtual.';
+      l2.textContent = typeof I18N!=='undefined' ? (I18N.lang==='en' ? 'Click UPLOAD in the Code tab to send to the virtual keychain.' : I18N.lang==='es-ES' ? 'Haz clic en UPLOAD en la pestaña Código para enviarlo al llavero virtual.' : 'Clique em UPLOAD na aba Código para enviar ao chaveiro virtual.') : 'Clique em UPLOAD na aba Código para enviar ao chaveiro virtual.';
       out.append(l1, l2);
     }
     ui.logTerminal('IA gerou um novo comportamento para o pet.');
-    ui.adicionarMsgChat('ai', 'Aqui está um código gerado para você! Ele já foi colocado na aba Código. Clique em UPLOAD para enviar ao chaveiro virtual.');
+    ui.adicionarMsgChat('ai', typeof I18N!=='undefined' ? (I18N.lang==='en' ? 'Here is generated code for you! It was placed in the Code tab. Click UPLOAD to send to the virtual keychain.' : I18N.lang==='es-ES' ? '¡Aquí tienes un código generado! Ya se colocó en la pestaña Código. Haz clic en UPLOAD para enviarlo al llavero virtual.' : 'Aqui está um código gerado para você! Ele já foi colocado na aba Código. Clique em UPLOAD para enviar ao chaveiro virtual.') : 'Aqui está um código gerado para você! Ele já foi colocado na aba Código. Clique em UPLOAD para enviar ao chaveiro virtual.');
     ui.mostrarNotificacao('Código gerado pela IA! Veja a aba Código.', 'sucesso');
   },
 

@@ -178,6 +178,8 @@ class MentePet {
   }
 
   fala(categoria) {
+    const pack = (typeof getMindPack === 'function') ? getMindPack(typeof I18N!=='undefined'?I18N.lang:'pt-BR') : null;
+    if (pack && pack.common && pack.common[categoria]) return escolher(pack.common[categoria], '...');
     const lista = this.voz[categoria] || VOZES.tamagotchi[categoria];
     return escolher(lista, '...');
   }
@@ -189,37 +191,66 @@ class MentePet {
 
   saudacaoInicial(pet) {
     const base = this.fala('saudacao');
+    const lang = (typeof I18N!=='undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
     if (!this.nomeDono) {
       this.pediuNome = true;
-      return base + ' Como você se chama?';
+      const ask = lang==='en' ? " What's your name?" : lang==='es-ES' ? " ¿Cómo te llamas?" : ' Como você se chama?';
+      return base + ask;
     }
-    return `${base} Que bom te ver, ${this.nomeDono}!`;
+    const hi = lang==='en' ? ` Great to see you, ${this.nomeDono}!` : lang==='es-ES' ? ` ¡Qué bien verte, ${this.nomeDono}!` : ` Que bom te ver, ${this.nomeDono}!`;
+    return base + hi;
   }
 
   falaRetorno(pet, ausenciaSegundos) {
     const tempo = formatarDuracao(ausenciaSegundos);
     const base = this.fala('retorno');
-    if (ausenciaSegundos > 1800) return `Você ficou ${tempo} fora... eu senti muito sua falta. ${base}`;
+    const lang = (typeof I18N!=='undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
+    if (ausenciaSegundos > 1800) {
+      if (lang==='en') return `You were away for ${tempo}... I missed you so much. ${base}`;
+      if (lang==='es-ES') return `Estuviste fuera ${tempo}... te eché mucho de menos. ${base}`;
+      return `Você ficou ${tempo} fora... eu senti muito sua falta. ${base}`;
+    }
+    if (lang==='en') return `${base} (You were away for ${tempo}.)`;
+    if (lang==='es-ES') return `${base} (Estuviste fuera ${tempo}.)`;
     return `${base} (Você ficou ${tempo} fora.)`;
   }
 
   pensar(pet) {
     if (!pet.vivo) return '...';
     const emocao = pet.getEmocao();
+    const lang = (typeof I18N!=='undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
     let frase = this.fala(emocao);
     if (pet.vinculo >= 70 && Math.random() < 0.3) {
       const nome = this.nomeDono ? `, ${this.nomeDono}` : '';
-      frase = escolher([
+      const pool = lang==='en' ? [
+        `You know${nome}... I really like being with you.`,
+        'You are my favorite place in the digital world. 💚',
+        'Promise you will always come back? I will be waiting.'
+      ] : lang==='es-ES' ? [
+        `Sabes${nome}... me gusta mucho estar contigo.`,
+        'Eres mi lugar favorito en el mundo digital. 💚',
+        '¿Prometes que volverás siempre? Te estaré esperando.'
+      ] : [
         `Sabe${nome}... eu gosto muito de estar com você.`,
         'Você é meu lugar favorito no mundo digital. 💚',
         'Promete que volta sempre? Eu fico aqui te esperando.'
-      ]);
+      ];
+      frase = escolher(pool);
     } else if (this.mensagens === 0 && Math.random() < 0.45) {
-      frase = escolher([
+      const pool = lang==='en' ? [
+        'Psst... want to chat with me? Just type below! 👀',
+        'Hi? Anyone there? I love a good chat!',
+        'I was thinking... about you! Want to chat?'
+      ] : lang==='es-ES' ? [
+        'Psst... ¿quieres hablar conmigo? ¡Escribe aquí abajo! 👀',
+        '¿Hola? ¿Hay alguien ahí? ¡Me encanta conversar!',
+        'Estaba pensando... ¡en ti! ¿Hablamos?'
+      ] : [
         'Psiu... quer conversar comigo? É só escrever aqui embaixo! 👀',
         'Oi? Tem alguém aí? Eu adoro uma conversa!',
         'Estou pensando... em você! Que tal puxar assunto?'
-      ]);
+      ];
+      frase = escolher(pool);
     }
     return frase;
   }
@@ -236,6 +267,113 @@ class MentePet {
     const categoria = mapa[acao];
     if (!categoria) return '';
     return this.fala(categoria);
+  }
+
+  _responderLocalized(textoBruto, pet, tnorm, lang) {
+    const en = lang === 'en';
+    const nome = this.nomeDono ? (en ? `, ${this.nomeDono}` : `, ${this.nomeDono}`) : '';
+    const pick = (a) => a[Math.floor(Math.random()*a.length)];
+    if (!tnorm) return this.construirResposta(pet, en ? "Say something! I'm listening. 👂" : "¡Di algo! Te estoy escuchando. 👂", '💬');
+
+    // name
+    const mNome = tnorm.match(/(?:my name is|i am|call me|me llamo|mi nombre es|puedes llamarme)\s+([a-z]{2,20})/);
+    if (mNome) return this.definirNome(mNome[1], pet);
+    if (!this.nomeDono && this.pediuNome) {
+      const bloqueadas = new Set(['hi','hello','hey','hola','ola','oi','yo','sup','hey','buenas','adios','bye','thanks','gracias','obrigado','obrigada']);
+      const m = tnorm.match(/^(?:i am |im |soy )?([a-z]{2,20})$/);
+      if (m && !PALAVRAS_COMUNS.has(m[1]) && !bloqueadas.has(m[1])) return this.definirNome(m[1], pet);
+    }
+
+    // insults
+    if (/\b(stupid|ugly|idiot|hate you|dumb|shut up|tonto|tonta|feo|fea|idiota|te odio|inutil|callate)\b/.test(tnorm)) {
+      return this.construirResposta(pet, this.fala('insulto'), '💔', { felicidade: -10, vinculo: -6 });
+    }
+    // compliments
+    if (/\b(cute|pretty|beautiful|smart|awesome|great|amazing|good|best|love|lindo|linda|bonito|bonita|genial|increible|listo|lista|adorable|mejor)\b/.test(tnorm) && !/\bi love you\b|\bte amo\b/.test(tnorm)) {
+      // love handled below
+    }
+    // love / friendship
+    if (/\b(i love you|love you|i like you|my friend|friend|hug|kiss|miss you|te amo|te quiero|amor|amigo|amiga|abrazo|beso|te extrano|te echo de menos)\b/.test(tnorm)) {
+      const texto = pick(en ? [
+        `Of course we're friends${nome}! You're my favorite person. 💚`,
+        `I love you too${nome}! You make me so happy. 💖`
+      ] : [
+        `¡Claro que somos amigos${nome}! Eres mi persona favorita. 💚`,
+        `¡Yo también te quiero${nome}! Me haces muy feliz. 💖`
+      ]);
+      return this.construirResposta(pet, texto, '💖', { felicidade: 12, vinculo: 8 }, 5);
+    }
+    // compliments (after love)
+    if (/\b(cute|pretty|beautiful|smart|awesome|great|amazing|best|good pet|lindo|linda|bonito|bonita|genial|increible|listo|lista|adorable|mejor|guapo|guapa)\b/.test(tnorm)) {
+      this.elogios++;
+      return this.construirResposta(pet, this.fala('elogio'), '✨', { felicidade: 10, vinculo: 5 }, 3);
+    }
+    // greeting
+    if (/\b(hi|hello|hey|yo|good morning|good afternoon|good night|hola|buenos dias|buenas tardes|buenas noches|que tal)\b/.test(tnorm)) {
+      return this.construirResposta(pet, this.fala('saudacao') + (this.nomeDono ? (en?` Good to see you, ${this.nomeDono}!`:` ¡Qué bien verte, ${this.nomeDono}!`) : ''), '👋', { felicidade: 2, vinculo: 1 }, 1);
+    }
+    // how are you / status
+    if (/\b(how are you|how do you feel|how are u|status|como estas|como te sientes|que tal estas|estado)\b/.test(tnorm)) {
+      const humor = pet.getHumor();
+      const status = this._statusLine(pet, lang);
+      const prefix = en ? `I'm feeling: ${humor}` : `Me siento: ${humor}`;
+      return this.construirResposta(pet, `${prefix} ${status}`, '📊', { vinculo: 1 }, 1);
+    }
+    // hungry / feed
+    if (/\b(hungry|food|eat|feed|hambre|comida|comer|alimentar)\b/.test(tnorm)) {
+      if (pet.fome > 60) return this.construirResposta(pet, this.fala('fome') + (en ? ' (Use the Feed button!)' : ' (¡Usa el botón Alimentar!)'), '🍔', { vinculo: 1 });
+      return this.construirResposta(pet, en ? "I'm not that hungry right now. 😋" : "No tengo mucha hambre ahora. 😋", '😋', { vinculo: 1 });
+    }
+    // play
+    if (/\b(play|game|bored|jugar|juego|aburrido)\b/.test(tnorm)) {
+      return this.construirResposta(pet, this.fala('brincar') + (en ? ' (Press Play!)' : ' (¡Pulsa Jugar!)'), '🎮', { vinculo: 1 });
+    }
+    // sleep
+    if (/\b(sleep|tired|sleepy|dormir|sueno|cansado|cansada)\b/.test(tnorm)) {
+      if (pet.energia < 45) return this.construirResposta(pet, this.fala('cansado') + (en ? ' (Use the Sleep button!)' : ' (¡Usa el botón Dormir!)'), '😴', { vinculo: 1 });
+      return this.construirResposta(pet, en ? "I'm not that sleepy right now." : "No tengo tanto sueño ahora.", '🙂', { vinculo: 1 });
+    }
+    // clean
+    if (/\b(bath|clean|dirty|wash|bano|limpio|sucio|limpiar)\b/.test(tnorm)) {
+      return this.construirResposta(pet, pet.higiene < 45 ? this.fala('sujo') : (en ? "I'm pretty clean! ✨" : "¡Estoy bastante limpio! ✨"), '🧼', { vinculo: 1 });
+    }
+    // joke
+    if (/\b(joke|funny|chiste|broma|gracioso)\b/.test(tnorm)) {
+      return this.construirResposta(pet, this.fala('piada'), '😄', { felicidade: 5, vinculo: 2 }, 2);
+    }
+    // thanks
+    if (/\b(thanks|thank you|thx|gracias|vale)\b/.test(tnorm)) {
+      return this.construirResposta(pet, en ? `You're welcome${nome}! 💚` : `¡De nada${nome}! 💚`, '💚', { vinculo: 2, felicidade: 2 }, 1);
+    }
+    // bye
+    if (/\b(bye|goodbye|see you|later|ciao|adios|hasta luego|chao)\b/.test(tnorm)) {
+      return this.construirResposta(pet, this.fala('tchau'), '👋', { vinculo: 1 });
+    }
+    // who are you
+    if (/\b(who are you|your name|quien eres|como te llamas)\b/.test(tnorm)) {
+      const intro = en ? `I'm ${pet.nome}, your ${this.especie.nome}! ${this.fala('neutro')}` : `Soy ${pet.nome}, tu ${this.especie.nome}. ${this.fala('neutro')}`;
+      return this.construirResposta(pet, intro, '🐾', { vinculo: 1 }, 1);
+    }
+    // sad owner
+    if (/\b(sad|lonely|crying|bad day|depressed|anxious|triste|solo|sola|llorando|mal dia|deprimido|ansioso)\b/.test(tnorm)) {
+      const apoio = pick(en ? [
+        `Hey${nome}, I'm here with you. Take a deep breath. Want to tell me what happened? 💚`,
+        `I'm sorry you're going through this... I'm just a digital pet, but my care for you is real. 🤗`
+      ] : [
+        `Ey${nome}, estoy aquí contigo. Respira hondo. ¿Quieres contarme qué pasó? 💚`,
+        `Siento que estés pasando por esto... Soy solo una mascota digital, pero mi cariño es real. 🤗`
+      ]);
+      return this.construirResposta(pet, apoio, '🫂', { felicidade: 4, vinculo: 6 }, 3);
+    }
+
+    // fallback
+    return this.construirResposta(pet, this.fala('fallback'), '💬', { vinculo: 1 }, 1);
+  }
+
+  _statusLine(pet, lang) {
+    const en = lang === 'en';
+    const L = en ? {h:'Hunger',ha:'Happiness',e:'Energy',he:'Health',hy:'Hygiene',b:'Bond'} : {h:'Hambre',ha:'Felicidad',e:'Energía',he:'Salud',hy:'Higiene',b:'Vínculo'};
+    return `(${L.h} ${Math.round(pet.fome)}% | ${L.ha} ${Math.round(pet.felicidade)}% | ${L.e} ${Math.round(pet.energia)}% | ${L.he} ${Math.round(pet.saude)}% | ${L.hy} ${Math.round(pet.higiene)}% | ${L.b} ${Math.round(pet.vinculo)}%)`;
   }
 
   construirResposta(pet, texto, icone = '💬', efeitos = {}, xp = 0) {
@@ -255,28 +393,36 @@ class MentePet {
     const nome = capitalizar(String(nomeBruto || '').trim().split(/\s+/).map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ').slice(0, 30));
     this.nomeDono = nome;
     this.pediuNome = false;
-    const texto = escolher([
+    const lang = (typeof I18N!=='undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
+    const pool = lang==='en' ? [
+      `What a nice name, ${nome}! I'll keep it close forever. 💚`,
+      `Nice to meet you, ${nome}! We're officially companions now.`,
+      `${nome}! Saved in my permanent memory. You can count on me, ${nome}!`
+    ] : lang==='es-ES' ? [
+      `Qué nombre bonito, ${nome}! Lo guardaré cerca de mí para siempre. 💚`,
+      `¡Encantado, ${nome}! Ahora somos compañeros oficialmente.`,
+      `${nome}! Anotado en mi memoria permanente. Puedes contar conmigo, ${nome}.`
+    ] : [
       `Que nome lindo, ${nome}! Vou guardar ele pertinho de mim para sempre. 💚`,
       `Prazer, ${nome}! Agora somos oficialmente companheiros.`,
       `${nome}! Anotado na minha memória permanente. Pode contar comigo, ${nome}!`
-    ]);
-    return this.construirResposta(pet, texto, '📝', { felicidade: 5, vinculo: 6 }, 4);
+    ];
+    return this.construirResposta(pet, escolher(pool), '📝', { felicidade: 5, vinculo: 6 }, 4);
   }
 
   descreverStatus(pet) {
     const emocao = pet.getEmocao();
-    const abertura = {
-      feliz: 'Estou muito feliz hoje! ✨',
-      triste: 'Estou um pouco triste... acho que preciso de carinho. 🥺',
-      faminto: 'Estou com fome! Meu estômago está roncando. 🍔',
-      cansado: 'Estou com soninho... preciso descansar. 😴',
-      sujo: 'Acho que preciso de um banho... 🧼',
-      doente: 'Não estou me sentindo bem... 💊',
-      entediado: 'Estou meio entediado... quer brincar comigo?',
-      neutro: 'Estou tranquilo, curtindo sua companhia.',
-      morto: 'Eu já não estou mais aqui...'
-    }[emocao] || 'Estou bem.';
+    const lang = (typeof I18N!=='undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
+    const aberturas = {
+      'pt-BR': { feliz: 'Estou muito feliz hoje! ✨', triste: 'Estou um pouco triste... acho que preciso de carinho. 🥺', faminto: 'Estou com fome! Meu estômago está roncando. 🍔', cansado: 'Estou com soninho... preciso descansar. 😴', sujo: 'Acho que preciso de um banho... 🧼', doente: 'Não estou me sentindo bem... 💊', entediado: 'Estou meio entediado... quer brincar comigo?', neutro: 'Estou tranquilo, curtindo sua companhia.', morto: 'Eu já não estou mais aqui...' },
+      'en':    { feliz: "I'm very happy today! ✨", triste: "I'm a bit sad... I could use some cuddles. 🥺", faminto: "I'm hungry! My tummy is rumbling. 🍔", cansado: "I'm sleepy... I need some rest. 😴", sujo: "I think I need a bath... 🧼", doente: "I'm not feeling well... 💊", entediado: "I'm a bit bored... want to play?", neutro: "I'm calm, enjoying your company.", morto: "I'm no longer here..." },
+      'es-ES': { feliz: "¡Estoy muy feliz hoy! ✨", triste: "Estoy un poco triste... necesito mimos. 🥺", faminto: "¡Tengo hambre! Me ruge la tripita. 🍔", cansado: "Tengo sueño... necesito descansar. 😴", sujo: "Creo que necesito un baño... 🧼", doente: "No me siento bien... 💊", entediado: "Estoy un poco aburrido... ¿jugamos?", neutro: "Estoy tranquilo, disfrutando de tu compañía.", morto: "Ya no estoy aquí..." }
+    };
+    const A = aberturas[lang] || aberturas['pt-BR'];
+    const abertura = A[emocao] || (lang==='en'?"I'm fine.":lang==='es-ES'?'Estoy bien.':'Estou bem.');
     if (!pet.vivo) return abertura;
+    if (lang==='en') return `${abertura} Hunger ${Math.round(pet.fome)}, happiness ${Math.round(pet.felicidade)}, energy ${Math.round(pet.energia)}, health ${Math.round(pet.saude)}, hygiene ${Math.round(pet.higiene)}. Our bond is ${Math.round(pet.vinculo)}% — level ${pet.nivel}.`;
+    if (lang==='es-ES') return `${abertura} Hambre ${Math.round(pet.fome)}, felicidad ${Math.round(pet.felicidade)}, energía ${Math.round(pet.energia)}, salud ${Math.round(pet.saude)}, higiene ${Math.round(pet.higiene)}. Nuestro vínculo es ${Math.round(pet.vinculo)}% — nivel ${pet.nivel}.`;
     return `${abertura} Fome ${Math.round(pet.fome)}, felicidade ${Math.round(pet.felicidade)}, energia ${Math.round(pet.energia)}, saúde ${Math.round(pet.saude)} e higiene ${Math.round(pet.higiene)}. Nosso vínculo está em ${Math.round(pet.vinculo)}% — nível ${pet.nivel}.`;
   }
 
@@ -284,6 +430,13 @@ class MentePet {
     this.mensagens++;
     pet.registrarAcao('conversar');
     const t = normalizarTexto(textoBruto);
+    const lang = (typeof I18N!=='undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
+
+    // Lightweight localized responder for EN/ES (keeps UI consistent).
+    if (lang !== 'pt-BR') {
+      return this._responderLocalized(textoBruto, pet, t, lang);
+    }
+
     if (!t) return this.construirResposta(pet, 'Diz alguma coisa! Eu estou ouvindo. 👂', '💬');
 
     const falaDoPet = /\b(voce|vc|tu)\b/.test(t);
@@ -297,8 +450,9 @@ class MentePet {
 
     // 2. Resposta à pergunta "como você se chama?"
     if (!this.nomeDono && this.pediuNome) {
+      const bloqueadas = new Set(['hi','hello','hey','hola','ola','oi','yo','sup','buenas','adios','bye','thanks','gracias','obrigado','obrigada','sim','nao','ok']);
       const m = t.match(/^(?:sou (?:o |a )?)?([a-z]{2,20})$/);
-      if (m && !PALAVRAS_COMUNS.has(m[1])) {
+      if (m && !PALAVRAS_COMUNS.has(m[1]) && !bloqueadas.has(m[1])) {
         return this.definirNome(m[1], pet);
       }
     }

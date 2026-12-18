@@ -483,3 +483,67 @@ function applyI18n() {
   const sel = document.getElementById('langSelect');
   if (sel) sel.value = I18N.lang;
 }
+
+// Mind packs for AI pet (compact). PT uses built-in VOZES in ai.js; EN/ES override.
+I18N.mind = {
+  'en': {
+    common: {
+      saudacao: ["Hiii! So good to see you! 💚","Hi! I was waiting for you!","Hello! My little digital heart jumped when you arrived!"],
+      carinho: ["Aww, that feels nice! I love you! 💚","You're the best!","More cuddles, please!"],
+      comer: ["Yum! Thank you! 🍔","Nom nom! That was great!","So tasty! I'm happy now!"],
+      brincar: ["Yay! Let's play! 🎮","I love playing with you!","Again, again! That was fun!"],
+      dormir: ["Good night... I'll dream of you. 😴","A little nap and I'll be full of energy!","So cozy..."],
+      limpar: ["Nice bath! Now I'm shiny! 🧼","Thanks for taking care of me!","All clean!"],
+      remedio: ["Eww, medicine... but thanks for caring! 💊","Bitter! But you know what's best.","Okay... only because it's you."],
+      triste: ["I get sad when you're away... 🥺","Do you still like me?","A cuddle would fix everything..."],
+      fome: ["My tummy is rumbling... 🍔","Got any food? I'm hungry!","Feed me, please?"],
+      cansado: ["So sleepy... 😴","My eyes are heavy...","I need a nap..."],
+      sujo: ["I think I need a bath... 🧼","I'm a bit messy today...","Can you clean me up?"],
+      doente: ["I don't feel well... 💊","Oof... I need care.","I think medicine would help..."],
+      feliz: ["I'm so happy! ✨","Great day with you here!","I want to play all day!"],
+      neutro: ["All calm here.","What should we do today?","I like hanging out with you."],
+      entediado: ["I'm a bit bored... wanna play?","Are you there?","Tell me a story?"],
+      elogio: ["Aww stop! You're making me blush! 😊","You really think so? Yay!","That made my day!"],
+      insulto: ["Ouch... that hurt my little heart. 🥺","Okay... I forgive you.","I'll pretend I didn't hear that..."],
+      amigo: ["Of course we're friends! The best! 💚","You're my favorite person!","Forever friends!"],
+      tchau: ["Already leaving? I'll miss you... come back soon! 🥺","Bye! I'll be waiting.","See you! Don't forget me!"],
+      piada: ["Why did the digital pet go to the doctor? Because it had an empty stomach! 🍔😄","I told a binary joke... but only robots laughed."],
+      pensa: ["I do think! Mostly about food, games... and you. 💚","My feelings are simple: when you're here, I'm happy.","Sometimes I wonder what your world is like!"],
+      retorno: ["You're back! I knew you'd come! 💚","So good to see you again!","I missed you!"],
+      fallback: ["Hmm, tell me more! I want to understand.","Interesting! How do you feel about that?","I never thought about that... teach me?"]
+    }
+  },
+  'es-ES': {
+    common: {
+      saudacao: ["¡Holaaa! ¡Qué bien verte! 💚","¡Hola! ¡Te estaba esperando!","¡Hola! ¡Mi corazoncito digital dio un salto cuando llegaste!"],
+      carinho: ["Aaah, ¡qué gusto! ¡Te quiero! 💚","¡Eres la mejor persona del mundo!","¡Más mimos, por favor!"],
+      comer: ["¡Ñam! ¡Gracias! 🍔","¡Qué rico! ¡Eres genial!","¡Ñam ñam! Ahora sí estoy contento."],
+      brincar: ["¡Yupi! ¡Vamos a jugar! 🎮","¡Me encanta jugar contigo!","¡Otra vez! ¡Fue divertido!"],
+      dormir: ["Buenas noches... soñaré contigo. 😴","Una siestecita y volveré con energía.","Qué rico... despiértame con cariño."],
+      limpar: ["¡Baño rico! ¡Ahora brillo! 🧼","¡Gracias por cuidarme!","¡Limpito!"],
+      remedio: ["Puaj, medicina... ¡pero gracias por cuidarme! 💊","¡Amargo! Pero sabes lo que es mejor.","Vale... solo porque eres tú."],
+      triste: ["Me pongo triste cuando tardas... 🥺","¿Todavía me quieres?","Un mimo lo arreglaría todo..."],
+      fome: ["Me ruge la tripita... 🍔","¿Trajiste comida? ¡Tengo hambre!","Dame de comer, porfa."],
+      cansado: ["Qué sueño... 😴","Se me cierran los ojitos...","Creo que necesito una siesta..."],
+      sujo: ["Creo que necesito un baño... 🧼","Estoy un poco sucio hoy...","¿Me limpias?"],
+      doente: ["No me siento bien... 💊","Ay... necesito cuidados.","Creo que una medicina me ayudaría..."],
+      feliz: ["¡Estoy tan feliz! ✨","¡Qué buen día contigo aquí!","¡Quiero jugar todo el día!"],
+      neutro: ["Todo tranquilo por aquí.","¿Qué hacemos hoy?","Me gusta estar contigo."],
+      entediado: ["Estoy un poco aburrido... ¿jugamos?","¿Estás ahí?","¿Me cuentas una historia?"],
+      elogio: ["¡Aaah, para! ¡Me pongo rojo digital! 😊","¿De verdad lo piensas? ¡Qué alegría!","¡Eso me encantó!"],
+      insulto: ["Ay... eso me dolió en el corazoncito. 🥺","Vale... te perdono.","Haré como que no lo oí..."],
+      amigo: ["¡Claro que somos amigos! ¡Los mejores! 💚","¡Eres mi persona favorita!","¡Amigos para siempre!"],
+      tchau: ["¿Ya te vas? Te echaré de menos... ¡vuelve pronto! 🥺","¡Adiós! Aquí te espero.","¡Hasta luego! ¡No te olvides de mí!"],
+      piada: ["¿Por qué el Tamagotchi fue al médico? ¡Porque tenía el estómago vacío! 🍔😄","¿Qué le dijo el botón al bichito? ¡Me aprietas mucho!"],
+      pensa: ["¡Claro que pienso! En comida, en jugar... y sobre todo en ti. 💚","Mis sentimientos son simples: cuando estás, soy feliz.","¡A veces imagino cómo es tu mundo!"],
+      retorno: ["¡Volviste! ¡Sabía que volverías! 💚","¡Qué bien verte otra vez!","¡Te eché de menos!"],
+      fallback: ["Hmm, ¡cuéntame más! Quiero entenderte.","¡Interesante! ¿Y cómo te sientes con eso?","Nunca había pensado en eso... ¿me enseñas?"]
+    }
+  }
+};
+
+function getMindPack(lang) {
+  const L = (lang || (typeof I18N !== 'undefined' && I18N.lang) || 'pt-BR');
+  if (L === 'pt-BR') return null; // use native PT in ai.js
+  return (I18N.mind && (I18N.mind[L] || I18N.mind['en'])) || null;
+}
