@@ -482,6 +482,20 @@ function applyI18n() {
   document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
   const sel = document.getElementById('langSelect');
   if (sel) sel.value = I18N.lang;
+  // Localize suggestion payloads
+  const lang = I18N.lang;
+  const petSug = {
+    'pt-BR': ['Oi!','Como você está?','Vamos brincar?','Você está com fome?','Me conte uma piada'],
+    'es-ES': ['¡Hola!','¿Cómo estás?','¿Jugamos?','¿Tienes hambre?','Cuéntame un chiste'],
+    'en':    ['Hi!','How are you?','Let\'s play!','Are you hungry?','Tell me a joke']
+  };
+  const aiSug = {
+    'pt-BR': ['Como está meu pet?','Me dê uma dica','Quais são as diferenças entre as espécies?','Como montar o hardware?'],
+    'es-ES': ['¿Cómo está mi mascota?','Dame un consejo','¿Cuáles son las diferencias entre especies?','¿Cómo monto el hardware?'],
+    'en':    ['How is my pet?','Give me a tip','What are the differences between species?','How do I build the hardware?']
+  };
+  document.querySelectorAll('[data-pet-sugestao]').forEach((btn,i)=>{ const arr=petSug[lang]||petSug['pt-BR']; if(arr[i]) btn.dataset.petSugestao = arr[i]; });
+  document.querySelectorAll('[data-sugestao]').forEach((btn,i)=>{ const arr=aiSug[lang]||aiSug['pt-BR']; if(arr[i]) btn.dataset.sugestao = arr[i]; });
 }
 
 // Mind packs for AI pet (compact). PT uses built-in VOZES in ai.js; EN/ES override.

@@ -35,10 +35,17 @@ header {
   animation: glitch 4s infinite;
 }
 .logo span { color: #ff00ff; }
+nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 16px;
+}
 nav a {
   color: #00f3ff;
   text-decoration: none;
-  margin-left: 25px;
+  margin-left: 0;
   font-size: 0.85rem;
   border: 1px solid transparent;
   padding: 5px 12px;
@@ -51,7 +58,7 @@ nav a:hover, nav a.active {
   color: #fff;
 }
 .lang-select {
-  margin-left: 16px;
+  margin-left: 8px;
   background: #000;
   color: #0aff0a;
   border: 1px solid #0aff0a;
@@ -984,7 +991,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
 @media (max-width: 768px) {
   header { flex-direction: column; gap: 15px; text-align: center; }
-  nav a { margin: 8px 0; display: inline-block; }
+  nav { justify-content: center; gap: 8px 10px; }
+  nav a { margin: 0; display: inline-block; }
+  .lang-select { margin-left: 0; }
   .pet-controls { grid-template-columns: 1fr 1fr; }
   .code-area { grid-template-columns: 1fr; }
   .btns { flex-direction: column; align-items: center; }

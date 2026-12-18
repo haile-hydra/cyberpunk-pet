@@ -164,7 +164,8 @@ const app = {
     const container = document.getElementById('especieGrid');
     if (!container) return;
     container.innerHTML = '';
-    for (const [id, esp] of Object.entries(ESPECIES)) {
+    for (const [id] of Object.entries(ESPECIES)) {
+      const esp = getEspecie(id);
       const selecionado = id === this.especieSelecionada;
       const card = document.createElement('div');
       card.className = 'especie-card' + (selecionado ? ' selecionado' : '') + (esp.custom ? ' custom' : '');
@@ -200,7 +201,8 @@ const app = {
 
       const perso = document.createElement('div');
       perso.className = 'especie-perso';
-      perso.textContent = 'Personalidade: ' + esp.personalidade;
+      const persoLabel = (typeof I18N!=='undefined' && I18N.lang==='en') ? 'Personality: ' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? 'Personalidad: ' : 'Personalidade: ';
+      perso.textContent = persoLabel + esp.personalidade;
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -436,7 +438,7 @@ const app = {
       cor,
       corSec: cor,
       desc: descricao,
-      personalidade: 'personalizado, único e cheio de estilo',
+      personalidade: (typeof I18N!=='undefined' && I18N.lang==='en') ? 'custom, unique and full of style' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? 'personalizado, único y con mucho estilo' : 'personalizado, único e cheio de estilo',
       tracos: { fome: 1, felicidade: 1, energia: 1, higiene: 1, brincar: 1.1, dormir: 1 },
       imagem: this._petGerado.imagem,
       prompt: this._petGerado.prompt,
@@ -701,9 +703,9 @@ const app = {
 
     if (erros.length) {
       out.textContent = '';
-      out.appendChild(montarBloco('✖ Erro de compilação:', '#ff0044', erros));
-      ui.logTerminal('Erro de compilação: ' + erros[0], 'erro');
-      ui.mostrarNotificacao('Erro de compilação. Confira o painel de saída.', 'erro');
+      out.appendChild(montarBloco((typeof I18N!=='undefined' && I18N.lang==='en') ? '✖ Compilation error:' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? '✖ Error de compilación:' : '✖ Erro de compilação:', '#ff0044', erros));
+      ui.logTerminal(((typeof I18N!=='undefined' && I18N.lang==='en') ? 'Compilation error: ' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? 'Error de compilación: ' : 'Erro de compilação: ') + erros[0], 'erro');
+      ui.mostrarNotificacao((typeof I18N!=='undefined' && I18N.lang==='en') ? 'Compilation error. Check the output panel.' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? 'Error de compilación. Revisa el panel de salida.' : 'Erro de compilação. Confira o painel de saída.', 'erro');
       return;
     }
 
@@ -719,21 +721,21 @@ const app = {
     };
 
     try {
-      escrever('> Compilando código...', '#00f3ff');
-      ui.logTerminal('Compilando código...');
+      escrever((typeof I18N!=='undefined' && I18N.lang==='en') ? '> Compiling code...' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? '> Compilando código...' : '> Compilando código...', '#00f3ff');
+      ui.logTerminal((typeof I18N!=='undefined' && I18N.lang==='en') ? 'Compiling code...' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? 'Compilando código...' : 'Compilando código...');
       await this.esperar(700);
-      if (avisos.length) out.appendChild(montarBloco('⚠ Avisos do compilador:', '#ffcc00', avisos));
-      escrever('✔ Compilação concluída com sucesso.', '#0aff0a');
-      ui.logTerminal('Compilação concluída com sucesso.', 'ok');
+      if (avisos.length) out.appendChild(montarBloco((typeof I18N!=='undefined' && I18N.lang==='en') ? '⚠ Compiler warnings:' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? '⚠ Avisos del compilador:' : '⚠ Avisos do compilador:', '#ffcc00', avisos));
+      escrever((typeof I18N!=='undefined' && I18N.lang==='en') ? '✔ Compilation successful.' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? '✔ Compilación completada con éxito.' : '✔ Compilação concluída com sucesso.', '#0aff0a');
+      ui.logTerminal((typeof I18N!=='undefined' && I18N.lang==='en') ? 'Compilation successful.' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? 'Compilación completada con éxito.' : 'Compilação concluída com sucesso.', 'ok');
       await this.esperar(600);
-      escrever('> Enviando para chaveiro virtual via OTA...', '#00f3ff');
-      ui.logTerminal('Enviando para chaveiro virtual via OTA...');
+      escrever((typeof I18N!=='undefined' && I18N.lang==='en') ? '> Uploading to virtual keychain via OTA...' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? '> Enviando al llavero virtual por OTA...' : '> Enviando para chaveiro virtual via OTA...', '#00f3ff');
+      ui.logTerminal((typeof I18N!=='undefined' && I18N.lang==='en') ? 'Uploading to virtual keychain via OTA...' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? 'Enviando al llavero virtual por OTA...' : 'Enviando para chaveiro virtual via OTA...');
       await this.esperar(800);
-      escrever('✔ Upload concluído. Pet atualizado!', '#0aff0a');
-      escrever('O pet agora está rodando o novo comportamento. Vá para o SIMULADOR para interagir.', '#0aff0a');
-      ui.logTerminal('Upload concluído. Pet atualizado!', 'ok');
-      ui.adicionarLogPet('Novo firmware instalado! 🤖');
-      ui.mostrarNotificacao('Código enviado com sucesso!', 'sucesso');
+      escrever((typeof I18N!=='undefined' && I18N.lang==='en') ? '✔ Upload complete. Pet updated!' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? '✔ Subida completada. ¡Mascota actualizada!' : '✔ Upload concluído. Pet atualizado!', '#0aff0a');
+      escrever((typeof I18N!=='undefined' && I18N.lang==='en') ? 'Your pet is now running the new behavior. Go to the SIMULATOR to interact.' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? 'Tu mascota ahora ejecuta el nuevo comportamiento. Ve al SIMULADOR para interactuar.' : 'O pet agora está rodando o novo comportamento. Vá para o SIMULADOR para interagir.', '#0aff0a');
+      ui.logTerminal((typeof I18N!=='undefined' && I18N.lang==='en') ? 'Upload complete. Pet updated!' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? 'Subida completada. ¡Mascota actualizada!' : 'Upload concluído. Pet atualizado!', 'ok');
+      ui.adicionarLogPet((typeof I18N!=='undefined' && I18N.lang==='en') ? 'New firmware installed! 🤖' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? '¡Nuevo firmware instalado! 🤖' : 'Novo firmware instalado! 🤖');
+      ui.mostrarNotificacao((typeof I18N!=='undefined' && I18N.lang==='en') ? 'Code uploaded successfully!' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? '¡Código enviado con éxito!' : 'Código enviado com sucesso!', 'sucesso');
       this.dados.codigo = codigo;
       this.persistir();
     } finally {
@@ -750,13 +752,13 @@ const app = {
       out.textContent = '';
       const div = document.createElement('div');
       div.style.color = '#00f3ff';
-      div.textContent = '> Editor limpo.';
+      div.textContent = (typeof I18N!=='undefined' && I18N.lang==='en') ? '> Editor cleared.' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? '> Editor limpio.' : '> Editor limpo.';
       out.appendChild(div);
     }
     this.atualizarEstatisticasCodigo();
     this.dados.codigo = '';
     this.persistir();
-    ui.logTerminal('Editor limpo.');
+    ui.logTerminal((typeof I18N!=='undefined' && I18N.lang==='en') ? 'Editor cleared.' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? 'Editor limpio.' : 'Editor limpo.');
   },
 
   restaurarExemplo() {
@@ -772,7 +774,7 @@ const app = {
       div.textContent = typeof t==='function' ? (I18N.lang==='en' ? '> Example restored. Click UPLOAD to send.' : I18N.lang==='es-ES' ? '> Ejemplo restaurado. Haz clic en UPLOAD para enviar.' : '> Exemplo restaurado. Clique em UPLOAD para enviar.') : '> Exemplo restaurado. Clique em UPLOAD para enviar.';
       out.appendChild(div);
     }
-    ui.logTerminal('Código de exemplo restaurado.');
+    ui.logTerminal((typeof I18N!=='undefined' && I18N.lang==='en') ? 'Example code restored.' : (typeof I18N!=='undefined' && I18N.lang==='es-ES') ? 'Código de ejemplo restaurado.' : 'Código de exemplo restaurado.');
   },
 
   /* ---------- Chat da IA (assistente) ---------- */
