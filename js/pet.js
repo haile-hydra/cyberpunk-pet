@@ -11,6 +11,7 @@ function formatarDuracao(segundos) {
   const lang = (typeof I18N !== 'undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
   const d = lang === 'en' ? { min: 'min', h: 'h', day: 'days', day1: 'day' }
     : lang === 'es-ES' ? { min: 'min', h: 'h', day: 'días', day1: 'día' }
+    : lang === 'fil' ? { min: 'min', h: 'oras', day: 'araw', day1: 'araw' }
     : { min: 'min', h: 'h', day: 'dias', day1: 'dia' };
   if (s < 60) return `${s}s`;
   if (s < 3600) return `${Math.round(s / 60)} ${d.min}`;
@@ -379,12 +380,13 @@ class Pet {
   getHumor() {
     const lang = (typeof I18N !== 'undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
     if (!this.vivo) {
-      return lang === 'en' ? 'No longer with us...' : lang === 'es-ES' ? 'Ya no está entre nosotros...' : 'Não está mais entre nós...';
+      return lang === 'en' ? 'No longer with us...' : lang === 'es-ES' ? 'Ya no está entre nosotros...' : lang === 'fil' ? 'Wala na siya...' : 'Não está mais entre nós...';
     }
     const maps = {
       'pt-BR': { feliz: 'Feliz da vida! ✨', triste: 'Meio triste... precisa de carinho.', doente: 'Não está se sentindo bem...', sujo: 'Precisa de um banho! 🧼', cansado: 'Com sono... que tal dormir? 😴', neutro: 'Tranquilo, só curtindo a companhia.' },
       'en':    { feliz: 'So happy! ✨', triste: 'A bit sad... needs some affection.', doente: 'Not feeling well...', sujo: 'Needs a bath! 🧼', cansado: 'Sleepy... how about a nap? 😴', neutro: 'Chilling, just enjoying your company.' },
-      'es-ES': { feliz: '¡Feliz de la vida! ✨', triste: 'Un poco triste... necesita mimos.', doente: 'No se siente bien...', sujo: '¡Necesita un baño! 🧼', cansado: 'Con sueño... ¿y si duerme un poco? 😴', neutro: 'Tranquilo, disfrutando de tu compañía.' }
+      'es-ES': { feliz: '¡Feliz de la vida! ✨', triste: 'Un poco triste... necesita mimos.', doente: 'No se siente bien...', sujo: '¡Necesita un baño! 🧼', cansado: 'Con sueño... ¿y si duerme un poco? 😴', neutro: 'Tranquilo, disfrutando de tu compañía.' },
+      'fil':   { feliz: 'Sobrang saya! ✨', triste: 'Medyo malungkot... kailangan ng lambing.', doente: 'Hindi maganda ang pakiramdam...', sujo: 'Kailangan maligo! 🧼', cansado: 'Antok na... tulog muna? 😴', neutro: 'Chill lang, masaya kasama ka.' }
     };
     const humores = maps[lang] || maps['pt-BR'];
     return humores[this.getExpressao()] || humores.neutro;

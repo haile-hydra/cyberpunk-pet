@@ -81,6 +81,8 @@ class Simulator {
           ? `You were away for ${formatarDuracao(this.avisoAusencia.ausencia)}. Your pet missed you (offline decay reduced).`
           : lang === 'es-ES'
           ? `Estuviste fuera ${formatarDuracao(this.avisoAusencia.ausencia)}. Tu mascota te echó de menos (decadencia offline reducida).`
+          : lang === 'fil'
+          ? `Nawala ka ng ${formatarDuracao(this.avisoAusencia.ausencia)}. Na-miss ka ng pet mo (mas mabagal ang offline decay).`
           : `Você ficou ${formatarDuracao(this.avisoAusencia.ausencia)} fora. O pet sentiu sua falta (decaimento offline reduzido).`;
         this.log(awayMsg);
         this.falar(this.mente.falaRetorno(this.pet, this.avisoAusencia.ausencia), 10000);
@@ -162,7 +164,7 @@ class Simulator {
 
     if (!this.pet.vivo) {
       const resposta = {
-        texto: (typeof I18N !== 'undefined' && I18N.lang === 'en') ? "I'm no longer here... but thank you for remembering me. 💚" : (typeof I18N !== 'undefined' && I18N.lang === 'es-ES') ? 'Ya no estoy aquí... pero gracias por acordarte de mí. 💚' : 'Eu já não estou mais aqui... mas obrigado por lembrar de mim. 💚',
+        texto: (typeof I18N !== 'undefined' && I18N.lang === 'en') ? "I'm no longer here... but thank you for remembering me. 💚" : (typeof I18N !== 'undefined' && I18N.lang === 'es-ES') ? 'Ya no estoy aquí... pero gracias por acordarte de mí. 💚' : (typeof I18N !== 'undefined' && I18N.lang === 'fil') ? 'Wala na ako dito... pero salamat sa pag-alala mo sa akin. 💚' : 'Eu já não estou mais aqui... mas obrigado por lembrar de mim. 💚',
         icone: '🕊️',
         efeitos: [],
         niveis: 0
@@ -247,7 +249,7 @@ class Simulator {
     const idadeEl = document.getElementById('petIdade');
     if (idadeEl) {
       const lang = (typeof I18N !== 'undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
-      const d = lang === 'en' ? 'days' : lang === 'es-ES' ? 'días' : 'dias';
+      const d = lang === 'en' ? 'days' : lang === 'es-ES' ? 'días' : lang === 'fil' ? 'araw' : 'dias';
       idadeEl.textContent = this.pet.idade.toFixed(1) + ' ' + d;
     }
 
@@ -415,7 +417,8 @@ class Simulator {
     const div = document.createElement('div');
     div.className = 'pet-chat-msg ' + (quem === 'user' ? 'user' : 'pet');
     const strong = document.createElement('strong');
-    const you = (typeof I18N !== 'undefined' && I18N.lang === 'en') ? 'You' : (typeof I18N !== 'undefined' && I18N.lang === 'es-ES') ? 'Tú' : 'Você';
+    const _l = (typeof I18N !== 'undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
+    const you = _l === 'en' ? 'You' : _l === 'es-ES' ? 'Tú' : _l === 'fil' ? 'Ikaw' : 'Você';
     strong.textContent = (quem === 'user' ? you : this.pet.nome) + ':';
     div.appendChild(strong);
     div.appendChild(document.createTextNode(' ' + texto));
