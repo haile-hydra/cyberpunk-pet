@@ -161,16 +161,14 @@ class Simulator {
     this.salvar();
   }
 
-  conversar(textoBruto) {
+  async conversar(textoBruto) {
     const texto = String(textoBruto || '').trim().slice(0, 500);
     if (!texto) return null;
 
     if (!this.pet.vivo) {
       const resposta = {
         texto: (typeof I18N !== 'undefined' && I18N.lang === 'en') ? "I'm no longer here... but thank you for remembering me. 💚" : (typeof I18N !== 'undefined' && I18N.lang === 'es-ES') ? 'Ya no estoy aquí... pero gracias por acordarte de mí. 💚' : (typeof I18N !== 'undefined' && I18N.lang === 'fil') ? 'Wala na ako dito... pero salamat sa pag-alala mo sa akin. 💚' : 'Eu já não estou mais aqui... mas obrigado por lembrar de mim. 💚',
-        icone: '🕊️',
-        efeitos: [],
-        niveis: 0
+        icone: '🕊️', efeitos: [], niveis: 0
       };
       this.adicionarMensagemChat('user', texto);
       this.adicionarMensagemChat('pet', resposta.texto);
@@ -180,21 +178,82 @@ class Simulator {
     this.mente.registrar('user', texto);
     this.adicionarMensagemChat('user', texto);
 
-    const resposta = this.mente.responder(texto, this.pet);
+    let resposta = null;
+    const useLLM = typeof LLM !== 'undefined' && LLM.isConfigured();
+    if (useLLM) {
+      this._setTyping(true);
+      try {
+        resposta = await this._responderComLLM(texto);
+      } catch (e) {
+        console.warn('LLM fallback:', e);
+        resposta = null;
+      } finally {
+        this._setTyping(false);
+      }
+    }
+    if (!resposta) {
+      // local fallback
+      resposta = this.mente.responder(texto, this.pet);
+      resposta._source = 'local';
+    }
+
     this.mente.registrar('pet', resposta.texto);
     this.adicionarMensagemChat('pet', resposta.texto);
-    if (resposta.efeitos && resposta.efeitos.length) {
-      this.adicionarEfeitosChat(resposta.efeitos);
-    }
+    if (resposta.efeitos && resposta.efeitos.length) this.adicionarEfeitosChat(resposta.efeitos);
     if (resposta.niveis > 0) this.avisarNivel();
     this.animarAcao('conversar');
     this.mostrarReacao(resposta.icone || '💬');
     this.falar(resposta.texto, 9000);
     if (typeof AudioSys!=='undefined') { AudioSys.sfx('msg'); AudioSys.speak(resposta.texto, this.especieId); }
     if (typeof app!=='undefined' && app.onPetAction) app.onPetAction('conversar', 'conversar');
+    if (typeof app!=='undefined' && app.updateBrainBadge) app.updateBrainBadge(resposta._source || 'local');
     this.render();
     this.salvar();
     return resposta;
+  }
+
+  _setTyping(on) {
+    const chat = document.getElementById('petChatMessages');
+    if (!chat) return;
+    let el = chat.querySelector('.typing-indicator');
+    if (on) {
+      if (!el) { el = document.createElement('div'); el.className='pet-chat-msg pet typing-indicator'; el.innerHTML='<span class="texto">...</span>'; chat.appendChild(el); }
+      chat.scrollTop = chat.scrollHeight;
+    } else if (el) {
+      el.remove();
+    }
+  }
+
+  async _responderComLLM(texto) {
+    const pet = this.pet;
+    const lang = (typeof I18N!=='undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
+    const langName = { 'pt-BR':'Brazilian Portuguese', 'es-ES':'Spanish', 'en':'English', 'fil':'Filipino/Tagalog' }[lang] || 'the user language';
+    const especie = (typeof getEspecie==='function' ? getEspecie(this.especieId) : {nome:this.especieId});
+    const humor = (typeof pet.getHumor==='function') ? pet.getHumor() : '';
+    const fase = (typeof pet.getFase==='function') ? pet.getFase() : '';
+    const stats = `hunger=${Math.round(pet.fome)} happiness=${Math.round(pet.felicidade)} energy=${Math.round(pet.energia)} health=${Math.round(pet.saude)} hygiene=${Math.round(pet.higiene)} bond=${Math.round(pet.vinculo)}`;
+    const recent = (this.mente && this.mente.historico ? this.mente.historico : []).slice(-10).map(m => ({ role: m.quem === 'user' ? 'user' : 'assistant', content: m.texto }));
+    const system = [
+      `You are ${pet.nome}, a ${especie.nome} virtual pet in a cyberpunk Tamagotchi game.`,
+      `Personality: ${especie.personalidade || 'cute and curious'}. Stage: ${fase}. Current mood: ${humor}.`,
+      `Internal state (do NOT list numbers to the user): ${stats}.`,
+      `Reply in ${langName}. Stay in character as the pet (not an assistant).`,
+      `Keep replies short: 1-3 sentences, emotional and playful. Use at most 1 emoji.`,
+      `If the user asks for status, describe how you feel in words, not numbers.`,
+      `Optionally end with a mood tag like [[mood:feliz]] (feliz/triste/cansado/faminto/doente/sujo/animado/neutro). The tag will be hidden.`,
+      `Never mention being an AI model or API.`
+    ].join('\n');
+
+    const messages = [{ role:'system', content: system }, ...recent, { role:'user', content: texto }];
+    const raw = await LLM.chat(messages, { timeoutMs: 15000 });
+    const parsed = LLM.parseMood(raw);
+    // apply mood effects lightly
+    const efeitos = [];
+    if (texto.length > 0) {
+      const res = pet.conversar(texto, 120); // gives bond/xp
+      if (res && res.niveis) efeitos.push(`+XP`);
+    }
+    return { texto: parsed.text || raw, icone: '💬', efeitos, niveis: 0, _source: 'ai', mood: parsed.mood };
   }
 
   avisarNivel() {
@@ -214,7 +273,9 @@ class Simulator {
     const emojiEl = document.getElementById('petEmoji');
     const customImg = document.getElementById('petCustomImg');
     const svgWrap = document.getElementById('petSvgWrap');
-    const useImage = !!(especie.imagem && !especie.imagemFalhou);
+    // Presets usam o rig vetorial articulado (anima de verdade).
+    // Apenas pets personalizados com imagem gerada por IA usam <img>.
+    const useImage = !!(especie.custom && especie.imagem && !especie.imagemFalhou);
     if (emojiEl) {
       if (useImage) {
         if (svgWrap) svgWrap.style.display = 'none';
@@ -226,12 +287,15 @@ class Simulator {
           customImg.onerror = () => { especie.imagemFalhou = true; this.render(); };
         }
         emojiEl.style.color = vivo ? cor : '#ff0044';
-        emojiEl.className = 'pet-emoji pet-emoji-wrap com-imagem' + (vivo ? '' : ' morto');
+        const keepImg = Array.from(emojiEl.classList).filter(c => c.startsWith('acao-') || c.startsWith('mood-') || c === 'andando' || c === 'pulando' || c === 'trocando-sala');
+        emojiEl.className = 'pet-emoji pet-emoji-wrap com-imagem' + (vivo ? '' : ' morto') + (keepImg.length ? ' ' + keepImg.join(' ') : '');
+        if (typeof PetView !== 'undefined') PetView.attachMotion(emojiEl);
       } else {
         if (customImg) customImg.style.display = 'none';
         if (svgWrap) svgWrap.style.display = 'block';
         emojiEl.style.color = vivo ? cor : '#ff0044';
-        emojiEl.className = 'pet-emoji pet-emoji-wrap' + (vivo ? '' : ' morto');
+        const keepSvg = Array.from(emojiEl.classList).filter(c => c.startsWith('acao-') || c.startsWith('mood-') || c === 'andando' || c === 'pulando' || c === 'trocando-sala');
+        emojiEl.className = 'pet-emoji pet-emoji-wrap' + (vivo ? '' : ' morto') + (keepSvg.length ? ' ' + keepSvg.join(' ') : '');
         if (typeof PetView !== 'undefined' && svgWrap) {
           if (!svgWrap.dataset.mounted) { PetView.mount(svgWrap); svgWrap.dataset.mounted = '1'; }
           const acc = (typeof gameState !== 'undefined' && gameState.equipped) ? gameState.equipped : {};
@@ -247,6 +311,25 @@ class Simulator {
       screen.classList.toggle('morto', !vivo);
       screen.classList.toggle('sleeping', !!this._dormindoVisual && vivo);
       screen.dataset.fase = (this.pet.getFase ? this.pet.getFase() : 'Bebê').toLowerCase();
+      screen.classList.toggle('mood-happy', vivo && this.pet.felicidade > 70 && this.pet.saude > 60);
+      screen.classList.toggle('mood-sad', vivo && (this.pet.felicidade < 30 || this.pet.getHumor()==='triste'));
+      screen.classList.toggle('mood-critical', vivo && (this.pet.saude < 30 || this.pet.fome > 85));
+    }
+    let mood = 'neutro';
+    if (!vivo) mood = 'morto';
+    else if (this._dormindoVisual) mood = 'dormindo';
+    else if (typeof this.pet.getExpressao === 'function') mood = this.pet.getExpressao() || 'neutro';
+    if (emojiEl) {
+      emojiEl.classList.remove('mood-neutro','mood-feliz','mood-triste','mood-cansado','mood-doente','mood-sujo','mood-dormindo','mood-morto');
+      emojiEl.classList.add('mood-' + mood);
+    }
+    const moodText = document.getElementById('stageMoodText');
+    if (moodText) {
+      if (!vivo || !mood) moodText.textContent = '';
+      else {
+        const map = { feliz:'✨', triste:'... precisa de carinho', doente:'precisa de cuidado', sujo:'quer um banho', cansado:'com sono', neutro:'' };
+        moodText.textContent = map[mood] || '';
+      }
     }
 
     const nomeEl = document.getElementById('petNome');
@@ -466,11 +549,17 @@ class Simulator {
 
   atualizarBotoes() {
     const vivo = this.pet.vivo;
-    document.querySelectorAll('.pet-btn').forEach(b => { b.disabled = !vivo; });
+    document.querySelectorAll('.pet-btn, .dock-btn').forEach(b => { b.disabled = !vivo; });
     const input = document.getElementById('petChatInput');
     const btn = document.getElementById('petChatEnviar');
     if (input) input.disabled = !vivo;
     if (btn) btn.disabled = !vivo;
+    // suggestions
+    if (vivo) {
+      const p = this.pet;
+      const need = {comer: p.fome>60, brincar: p.felicidade<40, dormir: p.energia<35, limpar: p.higiene<40, carinho: p.vinculo<40, remedio: p.saude<45};
+      document.querySelectorAll('.dock-btn[data-acao]').forEach(b=> b.classList.toggle('suggested', !!need[b.dataset.acao]));
+    }
   }
 
   tratarMorte() {

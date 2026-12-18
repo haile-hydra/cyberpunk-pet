@@ -2,8 +2,9 @@
    CYBERPUNK PET - Lógica da Aplicação
    ============================================================ */
 
-const STORAGE_KEY = 'cyberpunkpet.v1';
-const CUSTOM_STORAGE_KEY = 'cyberpunkpet.custom.v1';
+// v2 paralela: chaves prefixadas para não colidir com os saves da v1 no mesmo domínio.
+const STORAGE_KEY = 'cp2:cyberpunkpet.v1';
+const CUSTOM_STORAGE_KEY = 'cp2:cyberpunkpet.custom.v1';
 const CUSTOM_MAX = 12;
 const CUSTOM_COOLDOWN_MS = 45000;
 
@@ -17,8 +18,8 @@ const ESTILOS_PET = {
 
 function montarPromptPet(descricao, estilo, cor) {
   const estiloTxt = ESTILOS_PET[estilo] || ESTILOS_PET.cyberpunk;
-  return `A cute virtual pet creature: ${descricao}. Main color ${cor}. ${estiloTxt}. ` +
-    'Full body, centered, front view, game avatar, square composition, no text, no watermark, no logo.';
+  return `A virtual pet creature: ${descricao}. Main color ${cor}. ${estiloTxt}. ` +
+    'Full body, centered, front view, game character, high quality, clean silhouette, square composition, no text, no watermark, no logo.';
 }
 
 const app = {
@@ -45,6 +46,7 @@ const app = {
     this.game = (typeof GameState !== 'undefined') ? GameState.load() : null;
     window.gameState = this.game;
     if (this.game && typeof AudioSys !== 'undefined') AudioSys.init(this.game.settings);
+    if (typeof LLM !== 'undefined') LLM.load();
 
     const codeInput = document.getElementById('codeInput');
     if (codeInput) {
@@ -69,6 +71,8 @@ const app = {
     this.applySettings();
     this.showBetaBadge();
     this.registerSW();
+    // Auto-start on the stage
+    this.iniciarSimulador(this.especieSelecionada);
   },
 
   /* ---------- Persistência ---------- */
@@ -149,6 +153,7 @@ const app = {
       el.addEventListener('click', (e) => {
         e.preventDefault();
         this.show(el.dataset.show);
+        if (el.hasAttribute('data-close-menu') || el.closest('#menuOverlay')) this.closeMenu();
       });
     });
   },
@@ -165,6 +170,28 @@ const app = {
     if (id === 'simulador' && window.sim === null) {
       this.iniciarSimulador(this.especieSelecionada);
     }
+    if (id !== 'simulador') this.closeChat();
+  },
+
+  openMenu() { const o = document.getElementById('menuOverlay'); if (o) o.hidden = false; },
+  closeMenu() { const o = document.getElementById('menuOverlay'); if (o) o.hidden = true; },
+  openChat() {
+    const o = document.getElementById('chatOverlay'); if (!o) return;
+    o.hidden = false;
+    const name = (window.sim && window.sim.pet && window.sim.pet.nome) ? window.sim.pet.nome : 'Pet';
+    const n = document.getElementById('chatPetName'); if (n) n.textContent = name;
+    this.updateBrainBadge();
+    setTimeout(()=>{ const i=document.getElementById('petChatInput'); if(i) i.focus(); }, 100);
+  },
+  closeChat() { const o = document.getElementById('chatOverlay'); if (o) o.hidden = true; },
+  updateBrainBadge(source) {
+    const badge = document.getElementById('brainBadge');
+    if (!badge) return;
+    const st = (typeof LLM !== 'undefined') ? LLM.status() : {mode:'local'};
+    const ai = st.mode === 'ai';
+    const label = ai ? ((typeof t==='function'?t('brain.ai'):'IA') + (source==='local' ? '·fallback' : '')) : (typeof t==='function'?t('brain.local'):'local');
+    badge.textContent = label;
+    badge.classList.toggle('ai', ai && source !== 'local');
   },
 
   /* ---------- Seleção de espécie ---------- */
@@ -178,12 +205,13 @@ const app = {
       const card = document.createElement('div');
       card.className = 'especie-card' + (selecionado ? ' selecionado' : '') + (esp.custom ? ' custom' : '');
       card.style.borderColor = selecionado ? esp.cor : '#333';
+      card.style.setProperty('--esp-cor', esp.cor);
       card.dataset.especie = id;
 
       const emoji = document.createElement('div');
       emoji.className = 'especie-emoji';
       emoji.style.color = esp.cor;
-      if (esp.imagem) {
+      if (esp.custom && esp.imagem) {
         const img = document.createElement('img');
         img.className = 'especie-img';
         img.src = esp.imagem;
@@ -195,7 +223,11 @@ const app = {
         };
         emoji.appendChild(img);
       } else {
-        emoji.textContent = getEmoji(id, 'neutro');
+        const icones = { tamagotchi: '👾', dragao: '🐲', robo: '🤖', gato: '🐱' };
+        const icone = document.createElement('span');
+        icone.className = 'especie-icone';
+        icone.textContent = icones[id] || getEmoji(id, 'neutro');
+        emoji.appendChild(icone);
       }
 
       const nome = document.createElement('div');
@@ -276,9 +308,8 @@ const app = {
     this.persistir();
     this.setupSelecaoEspecie();
     ui.mostrarNotificacao('Espécie selecionada: ' + getEspecie(id).nome, 'sucesso');
-    if (document.getElementById('simulador').classList.contains('active')) {
-      this.iniciarSimulador(id);
-    }
+    this.show('simulador');
+    if (!window.sim || window.sim.especieId !== id) this.iniciarSimulador(id);
   },
 
   /* ---------- Gerador de pet personalizado ---------- */
@@ -331,8 +362,6 @@ const app = {
     const cor = inputCor ? inputCor.value : '#ff00ff';
     const prompt = montarPromptPet(descricao, estilo, cor);
     const seed = Math.floor(Math.random() * 1000000000);
-    const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) +
-      `?width=512&height=512&nologo=true&safe=true&seed=${seed}`;
 
     this._gerandoPet = true;
     this._petGerado = null;
@@ -340,26 +369,38 @@ const app = {
     if (placeholder) placeholder.hidden = true;
     if (loading) loading.hidden = false;
     img.hidden = true;
+    status.className = 'custom-pet-status';
     status.textContent = variar ? (typeof t==='function'?t('msg.genVarying'):'Variando a imagem...') : (typeof t==='function'?t('msg.genBusy'):'Gerando imagem...');
     this.iniciarCooldownPet();
 
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeout = controller ? setTimeout(() => controller.abort(), 90000) : null;
+    const timeout = controller ? setTimeout(() => controller.abort(), 120000) : null;
 
     try {
-      const resposta = await fetch(url, {
-        signal: controller ? controller.signal : undefined,
-        cache: 'no-store'
-      });
-      if (!resposta.ok) {
-        if (resposta.status === 429 || resposta.status === 402) {
-          throw new Error(typeof t==='function'?t('msg.genLimit'):'O serviço gratuito limita 1 imagem a cada 45 segundos. Tente de novo em instantes.');
-        }
-        throw new Error(typeof t==='function'?t('msg.genHttp',{status:resposta.status}):`Não consegui gerar a imagem agora (HTTP ${resposta.status}).`);
+      let blob = null;
+      let finalUrl = '';
+      // Prefer Nano Banana (Gemini image generation) when Gemini key is configured
+      const canNano = typeof LLM !== 'undefined' && LLM.config && LLM.config.key && (LLM.config.provider === 'gemini');
+      if (canNano) {
+        status.textContent = (typeof t==='function'?t('msg.genNano'):'Gerando com Nano Banana (Gemini)...');
+        blob = await this.gerarImagemNanoBanana(prompt, controller ? controller.signal : undefined);
       }
-      const blob = await resposta.blob();
-      if (!blob.type || !blob.type.startsWith('image/')) {
-        throw new Error(typeof t==='function'?t('msg.genUnexpected'):'O serviço devolveu uma resposta inesperada. Tente novamente.');
+      // Fallback to Pollinations
+      if (!blob) {
+        const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) +
+          `?width=512&height=512&nologo=true&safe=true&seed=${seed}`;
+        const resposta = await fetch(url, { signal: controller ? controller.signal : undefined, cache: 'no-store' });
+        if (!resposta.ok) {
+          if (resposta.status === 429 || resposta.status === 402) {
+            throw new Error(typeof t==='function'?t('msg.genLimit'):'O serviço gratuito limita 1 imagem a cada 45 segundos. Tente de novo em instantes.');
+          }
+          throw new Error(typeof t==='function'?t('msg.genHttp',{status:resposta.status}):`Não consegui gerar a imagem agora (HTTP ${resposta.status}).`);
+        }
+        blob = await resposta.blob();
+        if (!blob.type || !blob.type.startsWith('image/')) {
+          throw new Error(typeof t==='function'?t('msg.genUnexpected'):'O serviço devolveu uma resposta inesperada. Tente novamente.');
+        }
+        finalUrl = url;
       }
 
       if (this._previewUrl) URL.revokeObjectURL(this._previewUrl);
@@ -369,8 +410,9 @@ const app = {
       if (typeof img.decode === 'function') await img.decode().catch(() => {});
       if (placeholder) placeholder.hidden = true;
       if (actions) actions.hidden = false;
-      this._petGerado = { imagem: url, prompt, seed, estilo, cor, descricao };
+      this._petGerado = { imagem: finalUrl || this._previewUrl, prompt, seed, estilo, cor, descricao };
       status.textContent = typeof t==='function'?t('msg.genDone'):'Imagem gerada!';
+      status.className = 'custom-pet-status ok';
       if (inputNome && !inputNome.value.trim()) {
         const sugestao = descricao.split(/[,.;]/)[0].trim().split(/\s+/).slice(0, 2).join(' ');
         inputNome.placeholder = sugestao ? `Ex.: ${sugestao}` : 'Ex.: Neon, Pixel, Luna';
@@ -380,9 +422,9 @@ const app = {
         ? (typeof t==='function'?t('msg.genSlow'):'A geração demorou demais. Tente novamente.')
         : (erro && erro.message ? erro.message : (typeof t==='function'?t('msg.genFail'):'Falha ao gerar a imagem.'));
       status.textContent = mensagem;
+      status.className = 'custom-pet-status error';
       if (placeholder) placeholder.hidden = false;
       if (actions) actions.hidden = true;
-      // Erros de rede/HTTP não devem prender o usuário no cooldown de 45s.
       if (!/429|45 segundos|limita/i.test(mensagem)) {
         this._cooldownAte = 0;
         this.atualizarCooldownPet();
@@ -393,6 +435,43 @@ const app = {
       if (loading) loading.hidden = true;
       this.atualizarCooldownPet();
     }
+  },
+
+  async gerarImagemNanoBanana(prompt, signal) {
+    if (typeof LLM === 'undefined' || !LLM.config || !LLM.config.key) return null;
+    const key = LLM.config.key;
+    // Nano Banana / Gemini image generation models to try
+    const models = ['gemini-2.0-flash-preview-image-generation', 'gemini-2.0-flash-exp-image-generation'];
+    let lastErr = null;
+    for (const model of models) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+        const body = {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+        };
+        const res = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body), signal });
+        if (!res.ok) {
+          const txt = await res.text().catch(()=> '');
+          lastErr = new Error(`Gemini image ${res.status}: ${txt.slice(0,120)}`);
+          continue;
+        }
+        const data = await res.json();
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
+        if (!imgPart) { lastErr = new Error('No image in response'); continue; }
+        const mime = imgPart.inlineData.mimeType || 'image/png';
+        const b64 = imgPart.inlineData.data;
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+        return new Blob([bytes], {type: mime});
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    if (lastErr) console.warn('Nano Banana falhou:', lastErr);
+    return null;
   },
 
   iniciarCooldownPet() {
@@ -527,7 +606,7 @@ const app = {
 
   /* ---------- Simulador (botões e chat do pet) ---------- */
   setupSimulador() {
-    document.querySelectorAll('.pet-btn[data-acao]').forEach(btn => {
+    document.querySelectorAll('.pet-btn[data-acao], .dock-btn[data-acao]').forEach(btn => {
       btn.addEventListener('click', () => {
         if (window.sim) window.sim.acao(btn.dataset.acao);
       });
@@ -815,17 +894,30 @@ const app = {
     if (btnLimpar) btnLimpar.addEventListener('click', () => this.limparChat());
   },
 
-  enviarChat() {
+  async enviarChat() {
     const input = document.getElementById('chatInput');
     if (!input) return;
     const texto = input.value.trim();
     if (!texto) return;
     ui.adicionarMsgChat('user', texto);
     input.value = '';
-    setTimeout(() => {
-      const resposta = this.respostaIA(texto);
-      ui.adicionarMsgChat('ai', resposta);
-    }, 450);
+    // try LLM (assistente)
+    if (typeof LLM !== 'undefined' && LLM.isConfigured()) {
+      try {
+        const lang = (typeof I18N!=='undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
+        const langName = { 'pt-BR':'Brazilian Portuguese', 'es-ES':'Spanish', 'en':'English', 'fil':'Filipino/Tagalog' }[lang] || lang;
+        const pet = this.obterPetAtual();
+        const ctx = pet ? `Pet: ${pet.nome}, humor=${pet.getHumor?pet.getHumor():''}, fome=${Math.round(pet.fome)}, felicidade=${Math.round(pet.felicidade)}, energia=${Math.round(pet.energia)}, saude=${Math.round(pet.saude)}, higiene=${Math.round(pet.higiene)}.` : 'No active pet.';
+        const sys = `You are the Cyberpunk Pet assistant. Help with the virtual pet game, code/Arduino/ESP32 questions, and pet care tips. Reply in ${langName}. Be concise (2-5 short sentences). ${ctx}`;
+        const r = await LLM.chat([{role:'system',content:sys},{role:'user',content:texto}], {timeoutMs:15000, maxTokens:300});
+        ui.adicionarMsgChat('ai', r);
+        return;
+      } catch (e) {
+        console.warn('Assistant LLM fallback', e);
+      }
+    }
+    const resposta = this.respostaIA(texto);
+    ui.adicionarMsgChat('ai', resposta);
   },
 
   obterPetAtual() {
@@ -918,37 +1010,63 @@ const app = {
   /* ---------- v2 Game UI ---------- */
   setupGameUI() {
     const byId = (id)=>document.getElementById(id);
-    const roomBar = byId('petRoomBar');
-    if (roomBar) {
-      roomBar.addEventListener('click', (e)=>{
-        const btn = e.target.closest('[data-room]');
-        if (!btn) return;
-        this.setRoom(btn.dataset.room);
-      });
-    }
+    const bind = (id, fn)=>{ const el=byId(id); if(el) el.addEventListener('click', fn); };
+
+    // menu
+    bind('btnMenu', ()=>this.openMenu());
+    bind('btnCloseMenu', ()=>this.closeMenu());
+    const menuOverlay = byId('menuOverlay');
+    if (menuOverlay) menuOverlay.addEventListener('click', (e)=>{ if(e.target===menuOverlay) this.closeMenu(); });
+
+    // room dots
+    document.querySelectorAll('.room-dot[data-room]').forEach(btn=>{
+      btn.addEventListener('click', ()=> this.setRoom(btn.dataset.room));
+    });
+
+    // stage tap = carinho
     const screen = byId('petScreen');
     if (screen) {
       screen.addEventListener('click', (e)=>{
-        if (e.target.closest('button,input,a,select,textarea')) return;
+        if (e.target.closest('button,input,a,select,textarea,.dock')) return;
         if (!window.sim || !window.sim.pet || !window.sim.pet.vivo) return;
-        // touch pet = carinho
         window.sim.acao('carinho');
       });
     }
-    const bind = (id, fn)=>{ const el=byId(id); if(el) el.addEventListener('click', fn); };
+
+    // quick actions
     bind('btnOpenShop', ()=>this.openShop());
     bind('btnOpenBag', ()=>this.openBag());
     bind('btnOpenGames', ()=>this.openGames());
     bind('btnOpenSettings', ()=>this.openSettings());
+    bind('btnOpenQuests', ()=>this.openQuests());
+    bind('btnOpenChat', ()=>this.openChat());
+    bind('btnOpenStatusQuick', ()=>this.openStatus());
+
+    // menu actions
+    bind('menuOpenShop', ()=>{ this.closeMenu(); this.openShop(); });
+    bind('menuOpenBag', ()=>{ this.closeMenu(); this.openBag(); });
+    bind('menuOpenGames', ()=>{ this.closeMenu(); this.openGames(); });
+    bind('menuOpenQuests', ()=>{ this.closeMenu(); this.openQuests(); });
+    bind('menuOpenStatus', ()=>{ this.closeMenu(); this.openStatus(); });
+    bind('menuOpenSettings', ()=>{ this.closeMenu(); this.openSettings(); });
+    bind('menuNovoPet', ()=>{ this.closeMenu(); if(window.sim && typeof window.sim.novoPet==='function') window.sim.novoPet(); });
+
+    // modal
     bind('modalClose', ()=>this.closeModal());
     const overlay = byId('modalOverlay');
     if (overlay) overlay.addEventListener('click', (e)=>{ if(e.target===overlay) this.closeModal(); });
-    bind('btnToggleChat', ()=>{
-      const chat = document.querySelector('.pet-chat-messages');
-      const sug = document.querySelector('.pet-chat-sugestoes');
-      if (chat) chat.style.display = chat.style.display==='none' ? '' : 'none';
-      if (sug) sug.style.display = sug.style.display==='none' ? '' : 'none';
-    });
+
+    // chat sheet
+    bind('chatClose', ()=>this.closeChat());
+    const chatOverlay = byId('chatOverlay');
+    if (chatOverlay) chatOverlay.addEventListener('click', (e)=>{ if(e.target===chatOverlay) this.closeChat(); });
+
+    // vitals -> status
+    const vitals = byId('vitalsBar');
+    if (vitals) {
+      vitals.addEventListener('click', ()=>this.openStatus());
+      vitals.addEventListener('keydown', (e)=>{ if(e.key==='Enter'||e.key===' ') { e.preventDefault(); this.openStatus(); } });
+    }
 
     if (this.game) {
       this.game.onChange(()=>{ this.renderHUD(); this.renderQuests(); });
@@ -961,22 +1079,17 @@ const app = {
   setRoom(room) {
     const screen = document.getElementById('petScreen');
     if (screen) screen.dataset.room = room;
-    document.querySelectorAll('.room-btn[data-room]').forEach(b=>b.classList.toggle('active', b.dataset.room===room));
-    // small flavor
-    if (window.sim && window.sim.pet && window.sim.pet.vivo) {
-      const msg = ({quarto:'sim.room.quarto', cozinha:'sim.room.cozinha', banheiro:'sim.room.banheiro', play:'sim.room.play'})[room];
-      if (msg && typeof t==='function') { /* no spam log */ }
-    }
+    document.querySelectorAll('.room-dot[data-room], .room-btn[data-room]').forEach(b=>b.classList.toggle('active', b.dataset.room===room));
+    const names = {quarto: (typeof t==='function'?t('room.bedroom'):'Quarto'), cozinha:(typeof t==='function'?t('room.kitchen'):'Cozinha'), banheiro:(typeof t==='function'?t('room.bathroom'):'Banheiro'), play:(typeof t==='function'?t('room.play'):'Play')};
+    const el = document.getElementById('sceneName'); if (el) el.textContent = names[room] || room;
+    if (typeof PetView !== 'undefined' && PetView.setRoom) PetView.setRoom(room);
   },
 
   onPetAction(actionName, tipo) {
     if (!this.game) return;
     this.game.trackAction(actionName);
-    if (actionName === 'brincar' || actionName === 'alimentar' || actionName === 'limpar' || actionName === 'dormir') {
-      // auto room
-      const roomMap = { alimentar:'cozinha', brincar:'play', dormir:'quarto', limpar:'banheiro', carinho:'quarto', remedio:'banheiro' };
-      if (roomMap[actionName]) this.setRoom(roomMap[actionName]);
-    }
+    const roomMap = { alimentar:'cozinha', brincar:'play', dormir:'quarto', limpar:'banheiro', carinho:'quarto', remedio:'banheiro' };
+    if (roomMap[actionName]) this.setRoom(roomMap[actionName]);
     this.renderHUD();
     this.renderQuests();
     this.checkAchievements();
@@ -994,9 +1107,13 @@ const app = {
     if (!this.game) return;
     this.game.ensureDaily();
     const list = document.getElementById('questList');
+    const badge = document.getElementById('questBadge');
+    const quests = this.game.daily.quests || [];
+    const claimable = quests.filter(q=>q.done && !q.claimed).length;
+    if (badge) { badge.textContent = String(claimable); badge.hidden = claimable <= 0; }
     if (!list) return;
     list.innerHTML = '';
-    (this.game.daily.quests||[]).forEach(q=>{
+    quests.forEach(q=>{
       const row = document.createElement('div');
       row.className = 'quest' + (q.done ? ' done' : '');
       const info = document.createElement('div'); info.className='quest-info';
@@ -1014,6 +1131,80 @@ const app = {
       row.append(info, meta, btn);
       list.appendChild(row);
     });
+  },
+
+  openQuests() {
+    const wrap = document.createElement('div');
+    const list = document.createElement('div'); list.className='quest-list'; list.id='questListSheet';
+    wrap.appendChild(list);
+    this.openModal(typeof t==='function'?t('hud.quests'):'Missões diárias', wrap);
+    // render into sheet list
+    const realList = document.getElementById('questList');
+    // temporarily render into sheet
+    const sheetList = list;
+    if (!this.game) return;
+    this.game.ensureDaily();
+    const quests = this.game.daily.quests || [];
+    sheetList.innerHTML = '';
+    quests.forEach(q=>{
+      const row = document.createElement('div');
+      row.className = 'quest' + (q.done ? ' done' : '');
+      const info = document.createElement('div'); info.className='quest-info';
+      const name = document.createElement('div'); name.className='quest-name';
+      name.textContent = (typeof t==='function' ? t(q.nameKey) : q.id);
+      const bar = document.createElement('div'); bar.className='quest-bar';
+      const fill = document.createElement('div'); fill.style.width = Math.min(100, (q.progress/q.target)*100)+'%';
+      bar.appendChild(fill);
+      info.append(name, bar);
+      const meta = document.createElement('div'); meta.className='quest-meta'; meta.textContent = `${q.progress}/${q.target} · 🪙${q.reward}`;
+      const btn = document.createElement('button'); btn.className='quest-claim'; btn.type='button';
+      btn.textContent = q.claimed ? '✓' : (q.done ? (typeof t==='function'?t('hud.claim'):'Claim') : '...');
+      btn.disabled = !q.done || q.claimed;
+      btn.addEventListener('click', ()=>{ const got=this.game.claimQuest(q.id); if(got){ if(typeof AudioSys!=='undefined') AudioSys.sfx('coin'); ui.mostrarNotificacao(`+${got} 🪙`, 'sucesso'); this.renderHUD(); this.renderQuests(); this.openQuests(); } });
+      row.append(info, meta, btn);
+      sheetList.appendChild(row);
+    });
+  },
+
+  openStatus() {
+    const pet = window.sim && window.sim.pet;
+    const wrap = document.createElement('div');
+    if (!pet) { wrap.innerHTML = '<p style="color:#9ab">Sem pet ativo.</p>'; this.openModal('Status', wrap); return; }
+    const rows = [
+      ['Fome', pet.fome, '#ff9f43', true],
+      ['Felicidade', pet.felicidade, '#ffd700', false],
+      ['Energia', pet.energia, '#00f3ff', false],
+      ['Saúde', pet.saude, '#0aff0a', false],
+      ['Higiene', pet.higiene, '#a78bfa', false],
+      ['Vínculo', pet.vinculo, '#ff00ff', false],
+    ];
+    const grid = document.createElement('div'); grid.className='status-grid';
+    rows.forEach(([label,val,color,invert])=>{
+      const row=document.createElement('div'); row.className='status-row';
+      const l=document.createElement('span'); l.className='label'; l.textContent=label;
+      const bar=document.createElement('div'); bar.className='bar';
+      const fill=document.createElement('div'); fill.style.width=val+'%'; fill.style.background=color; bar.appendChild(fill);
+      const num=document.createElement('span'); num.className='num'; num.textContent=Math.round(val);
+      row.append(l,bar,num); grid.appendChild(row);
+    });
+    wrap.appendChild(grid);
+    const kvs = [
+      ['Nível', String(pet.nivel)],
+      ['XP', `${pet.xp}/${pet.xpNecessario}`],
+      ['Fase', (typeof pet.getFase==='function'?pet.getFase():'')],
+      ['Humor', (typeof pet.getHumor==='function'?pet.getHumor():'')],
+      ['Idade', (pet.getIdadeTexto?pet.getIdadeTexto():'')],
+    ];
+    const box = document.createElement('div'); box.style.marginTop='16px';
+    kvs.forEach(([k,v])=>{ const r=document.createElement('div'); r.className='status-kv'; r.innerHTML=`<span>${k}</span><span>${v}</span>`; box.appendChild(r); });
+    wrap.appendChild(box);
+    const actions = document.createElement('div'); actions.className='status-actions';
+    const novo = document.createElement('button'); novo.className='btn'; novo.type='button'; novo.textContent = typeof t==='function'?t('sim.newPet'):'⟳ Novo pet';
+    novo.addEventListener('click', ()=>{ this.closeModal(); if(window.sim) window.sim.novoPet(); });
+    const trocar = document.createElement('button'); trocar.className='btn'; trocar.type='button'; trocar.textContent = typeof t==='function'?t('sim.back'):'🔙 Trocar espécie';
+    trocar.addEventListener('click', ()=>{ this.closeModal(); this.show('home'); });
+    actions.append(novo, trocar); wrap.appendChild(actions);
+    this.openModal(typeof t==='function'?t('menu.status'):'Status', wrap);
   },
 
   openModal(title, contentEl) {
@@ -1168,6 +1359,10 @@ const app = {
     if (!this.game) return;
     const wrap = document.createElement('div'); wrap.className='settings-grid';
     const s = this.game.settings;
+
+    const title = (txt)=>{ const d=document.createElement('div'); d.className='settings-group-title'; d.textContent=txt; return d; };
+    wrap.appendChild(title(typeof t==='function'?t('settings.group.game'):'Jogo'));
+
     const mkToggle = (label, key) => {
       const row=document.createElement('div'); row.className='setting-row';
       const lab=document.createElement('label'); const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=!!s[key];
@@ -1184,6 +1379,83 @@ const app = {
     range.addEventListener('input', ()=>{ s.volume=parseFloat(range.value); this.applySettings(); this.game.save(); });
     volRow.appendChild(range); wrap.appendChild(volRow);
 
+    // LLM / Brain
+    wrap.appendChild(title(typeof t==='function'?t('settings.group.brain'):'Cérebro do pet (IA)'));
+    if (typeof LLM !== 'undefined') {
+      const c = LLM.config;
+      const row = (label, el) => { const r=document.createElement('div'); r.className='setting-row'; const l=document.createElement('span'); l.textContent=label; r.append(l,el); return r; };
+
+      // enabled
+      const enRow=document.createElement('div'); enRow.className='setting-row';
+      const enLab=document.createElement('label'); const enCb=document.createElement('input'); enCb.type='checkbox'; enCb.checked=!!c.enabled;
+      enLab.append(enCb, document.createTextNode(' ' + (typeof t==='function'?t('settings.ai.enable'):'Usar IA no chat do pet')));
+      enRow.appendChild(enLab); wrap.appendChild(enRow);
+
+      // provider
+      const prov=document.createElement('select');
+      Object.entries(LLM_PRESETS).forEach(([k,v])=>{ const o=document.createElement('option'); o.value=k; o.textContent=v.label; if(c.provider===k) o.selected=true; prov.appendChild(o); });
+      wrap.appendChild(row(typeof t==='function'?t('settings.ai.provider'):'Provedor', prov));
+
+      // model
+      const model=document.createElement('input'); model.type='text'; model.value=c.model||''; model.placeholder='model'; model.style.minWidth='180px';
+      wrap.appendChild(row(typeof t==='function'?t('settings.ai.model'):'Modelo', model));
+
+      // key
+      const key=document.createElement('input'); key.type='password'; key.value=c.key||''; key.placeholder='API key'; key.autocomplete='off'; key.style.minWidth='180px';
+      wrap.appendChild(row(typeof t==='function'?t('settings.ai.key'):'Chave (BYOK)', key));
+
+      // base/proxy
+      const base=document.createElement('input'); base.type='text'; base.value=c.provider==='proxy' ? (c.proxyUrl||'') : (c.baseUrl||''); base.placeholder=c.provider==='proxy'?'https://.../api/chat':'(opcional) base URL'; base.style.minWidth='180px';
+      wrap.appendChild(row(c.provider==='proxy'?(typeof t==='function'?t('settings.ai.proxy'):'URL do proxy'):(typeof t==='function'?t('settings.ai.base'):'Base URL'), base));
+
+      const noteAi=document.createElement('p'); noteAi.className='settings-note';
+      noteAi.textContent = typeof t==='function'?t('settings.ai.note'):'A chave fica só neste navegador e não entra no export do save. Sem chave, o pet usa a mente local.';
+      wrap.appendChild(noteAi);
+
+      const aiActions=document.createElement('div'); aiActions.className='settings-actions';
+      const saveBtn=document.createElement('button'); saveBtn.type='button'; saveBtn.textContent=typeof t==='function'?t('settings.ai.save'):'Salvar IA';
+      const testBtn=document.createElement('button'); testBtn.type='button'; testBtn.textContent=typeof t==='function'?t('settings.ai.test'):'Testar conexão';
+      const clearBtn=document.createElement('button'); clearBtn.type='button'; clearBtn.className='danger'; clearBtn.textContent=typeof t==='function'?t('settings.ai.clear'):'Remover chave';
+      const status = document.createElement('span'); status.style.fontSize='0.72rem'; status.style.color='#9ab'; status.style.alignSelf='center';
+
+      const sync = ()=>{
+        c.enabled = enCb.checked;
+        c.provider = prov.value;
+        c.model = model.value.trim() || (LLM_PRESETS[c.provider]?.model || c.model);
+        c.key = key.value.trim();
+        if (c.provider === 'proxy') { c.proxyUrl = base.value.trim(); }
+        else { c.baseUrl = base.value.trim(); }
+        LLM.save();
+        this.updateBrainBadge();
+      };
+
+      prov.addEventListener('change', ()=>{
+        const p = LLM_PRESETS[prov.value];
+        if (p) { if (!model.value || Object.values(LLM_PRESETS).some(x=>x.model===model.value)) model.value = p.model; if (prov.value !== 'proxy' && !base.value) base.value = p.baseUrl; }
+        base.placeholder = prov.value==='proxy'?'https://.../api/chat':'(opcional) base URL';
+        base.value = prov.value==='proxy' ? (c.proxyUrl||'') : (base.value || p?.baseUrl || '');
+      });
+      saveBtn.addEventListener('click', ()=>{ sync(); status.textContent = typeof t==='function'?t('settings.ai.saved'):'Salvo.'; status.style.color='#7dffb2'; });
+      clearBtn.addEventListener('click', ()=>{ key.value=''; c.key=''; LLM.save(); this.updateBrainBadge(); status.textContent = 'OK'; });
+      testBtn.addEventListener('click', async ()=>{
+        sync();
+        status.style.color='#9ab'; status.textContent = typeof t==='function'?t('settings.ai.testing'):'Testando...';
+        try {
+          const r = await LLM.chat([
+            {role:'system', content:'Reply with exactly: PONG'},
+            {role:'user', content:'ping'}
+          ], {timeoutMs: 12000, maxTokens: 20, temperature: 0});
+          status.style.color='#7dffb2'; status.textContent = (typeof t==='function'?t('settings.ai.ok'):'Conectado: ') + String(r).slice(0,40);
+        } catch(e) {
+          status.style.color='#ff8a9a'; status.textContent = (typeof t==='function'?t('settings.ai.fail'):'Falha: ') + (e && e.message ? e.message.slice(0,80) : 'erro');
+        }
+      });
+      aiActions.append(saveBtn, testBtn, clearBtn, status);
+      wrap.appendChild(aiActions);
+    }
+
+    // Save / data
+    wrap.appendChild(title(typeof t==='function'?t('settings.group.data'):'Dados'));
     const actions=document.createElement('div'); actions.className='settings-actions';
     const exportBtn=document.createElement('button'); exportBtn.type='button'; exportBtn.textContent=typeof t==='function'?t('settings.export'):'Export save';
     exportBtn.addEventListener('click', ()=>this.exportSave());
@@ -1193,7 +1465,7 @@ const app = {
     resetBtn.addEventListener('click', ()=>this.resetSave());
     actions.append(exportBtn, importBtn, resetBtn); wrap.appendChild(actions);
 
-    const note=document.createElement('p'); note.style.cssText='color:#888;font-size:.68rem;margin-top:10px;line-height:1.4';
+    const note=document.createElement('p'); note.className='settings-note';
     note.textContent = typeof t==='function'?t('settings.note'):'Progress is saved locally in this browser.';
     wrap.appendChild(note);
     this.openModal(typeof t==='function'?t('hud.settingsTitle'):'Settings', wrap);

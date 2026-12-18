@@ -13,13 +13,18 @@ const ASSETS = [
   './js/audio.js',
   './js/petview.js',
   './js/minigames.js',
+  './js/llm.js',
   './js/ai.js',
   './js/simulator.js',
   './js/ui.js',
   './js/main.js',
   './manifest.webmanifest',
   './assets/images/icon-192.png',
-  './assets/images/icon-512.png'
+  './assets/images/icon-512.png',
+  './assets/images/pets/tamagotchi.jpg',
+  './assets/images/pets/gato.jpg',
+  './assets/images/pets/robo.jpg',
+  './assets/images/pets/dragao.jpg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -27,7 +32,8 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+  // Só apaga caches desta versão (v2 paralela); nunca toca nos caches da v1.
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k=>k.startsWith('cyberpunk-pet-v2-') && k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });
 
 self.addEventListener('fetch', (event) => {

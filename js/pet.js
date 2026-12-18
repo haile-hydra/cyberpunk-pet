@@ -32,10 +32,12 @@ const TRACOS_PADRAO = {
 const ESPECIES = {
   tamagotchi: {
     nome: 'Tamagotchi',
-    cor: '#0aff0a',
-    corSec: '#00f3ff',
-    desc: 'O clássico bichinho digital. Equilibrado, carinhoso e otimista.',
-    personalidade: 'fofo, carente e otimista',
+    nomePet: 'Mochi',
+    cor: '#FF9AD5',
+    corSec: '#FFE3F2',
+    imagem: 'assets/images/pets/tamagotchi.jpg',
+    desc: 'O clássico bichinho digital. Fofo, equilibrado e fácil de cuidar.',
+    personalidade: 'curioso, doce e um pouco nostálgico',
     tracos: { fome: 1, felicidade: 1, energia: 1, higiene: 1, brincar: 1, dormir: 1 },
     emoji: {
       feliz: ['^_^', '<(｡◕‿◕｡)>', '(ᵔᴥᵔ)'],
@@ -49,10 +51,12 @@ const ESPECIES = {
   },
   dragao: {
     nome: 'Dragão',
-    cor: '#ff00ff',
-    corSec: '#cc00ff',
-    desc: 'Valente e brincalhão. Tem muita energia, mas sente fome rápido.',
-    personalidade: 'corajoso, orgulhoso e brincalhão',
+    nomePet: 'Ember',
+    cor: '#5EEAD4',
+    corSec: '#D1FFF7',
+    imagem: 'assets/images/pets/dragao.jpg',
+    desc: 'Um dragãozinho fofinho de bolso. Come muito, mas ama demais.',
+    personalidade: 'orgulhoso, carinhoso e dramático',
     tracos: { fome: 1.3, felicidade: 1.15, energia: 0.8, higiene: 1, brincar: 1.25, dormir: 1 },
     emoji: {
       feliz: ['🐉', '🐉🔥', '🐉✨'],
@@ -66,10 +70,12 @@ const ESPECIES = {
   },
   robo: {
     nome: 'Robô',
-    cor: '#00f3ff',
-    corSec: '#00ccff',
-    desc: 'Cibernético e curioso. Quase não sente fome, mas a bateria consome rápido.',
-    personalidade: 'lógico, curioso e leal (aprendendo a sentir)',
+    nomePet: 'Bit',
+    cor: '#7DD3FC',
+    corSec: '#E0F2FE',
+    imagem: 'assets/images/pets/robo.jpg',
+    desc: 'Um robozinho fofo e eficiente. Pouca energia, muito charme.',
+    personalidade: 'lógico, literal e secretamente carinhoso',
     tracos: { fome: 0.35, felicidade: 0.85, energia: 1.4, higiene: 0.7, brincar: 1, dormir: 1.2 },
     emoji: {
       feliz: ['🤖', '🤖⚡', '🤖✨'],
@@ -83,10 +89,12 @@ const ESPECIES = {
   },
   gato: {
     nome: 'Gato Cibernético',
-    cor: '#ffcc00',
-    corSec: '#ffaa00',
-    desc: 'Independente e dorminhoco. Recupera muita energia no cochilo.',
-    personalidade: 'independente, sarcástico e afetuoso do jeito dele',
+    nomePet: 'Neko',
+    cor: '#A78BFA',
+    corSec: '#F5D0FE',
+    imagem: 'assets/images/pets/gato.jpg',
+    desc: 'Um gato cibernético fofo. Dorme muito e adora brincar.',
+    personalidade: 'manhoso, brincalhão e carente do seu jeito',
     tracos: { fome: 1, felicidade: 1.1, energia: 0.7, higiene: 0.9, brincar: 1, dormir: 1.6 },
     emoji: {
       feliz: ['😺', '😸', '😻'],

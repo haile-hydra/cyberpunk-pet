@@ -1,7 +1,7 @@
 /* ============================================================
    CYBERPUNK PET v2 - Game state: coins, inventory, quests, shop
    ============================================================ */
-const GAME_KEY = 'cyberpunkpet.v2';
+const GAME_KEY = 'cp2:cyberpunkpet.game.v2';
 
 const SHOP_ITEMS = {
   food_basic:   { id:'food_basic',   kind:'food',   icon:'🍪', price:8,  effects:{fome:-18,felicidade:4}, nameKey:'shop.food_basic' },
@@ -69,7 +69,7 @@ class GameState {
       const raw = localStorage.getItem(GAME_KEY);
       if (raw) return new GameState(JSON.parse(raw));
       // migrate from v1
-      const v1 = localStorage.getItem('cyberpunkpet.v1');
+      const v1 = localStorage.getItem('cp2:cyberpunkpet.v1');
       if (v1) {
         const old = JSON.parse(v1);
         const g = new GameState({});
