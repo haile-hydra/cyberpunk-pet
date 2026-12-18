@@ -50,6 +50,19 @@ nav a:hover, nav a.active {
   box-shadow: 0 0 12px #00f3ff;
   color: #fff;
 }
+.lang-select {
+  margin-left: 16px;
+  background: #000;
+  color: #0aff0a;
+  border: 1px solid #0aff0a;
+  font-family: inherit;
+  font-size: 0.68rem;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.lang-select:focus { outline: 2px solid #ff00ff; outline-offset: 2px; }
 .hero {
   text-align: center;
   padding: 50px 20px;

@@ -36,6 +36,7 @@ const app = {
   _cooldownTimer: null,
 
   init() {
+    if (typeof initI18n === 'function') initI18n();
     // As espécies personalizadas precisam existir antes de validar o pet salvo.
     this.customPets = this.carregarPetsCustom();
     this.customPets.forEach(registrarEspecieCustom);
@@ -57,6 +58,8 @@ const app = {
     this.setupChat();
     this.setupGeradorPet();
     this.setupAtalhos();
+    this.setupIdioma();
+    if (typeof applyI18n === 'function') applyI18n();
     window.sim = null;
   },
 
@@ -88,6 +91,18 @@ const app = {
     }
   },
 
+  setupIdioma() {
+    const sel = document.getElementById('langSelect');
+    if (!sel) return;
+    sel.value = (typeof I18N !== 'undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
+    sel.addEventListener('change', () => {
+      if (typeof setLanguage === 'function') setLanguage(sel.value);
+      this.setupSelecaoEspecie();
+      if (window.sim && typeof window.sim.render === 'function') window.sim.render();
+      this.atualizarCooldownPet();
+    });
+  },
+
   /* ---------- Pets personalizados ---------- */
   carregarPetsCustom() {
     try {
@@ -107,7 +122,7 @@ const app = {
     try {
       localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(this.customPets));
     } catch (e) {
-      ui.mostrarNotificacao('Não foi possível salvar o pet no navegador.', 'erro');
+      ui.mostrarNotificacao(typeof t==='function'?t('msg.saveFail'):'Não foi possível salvar o pet no navegador.', 'erro');
     }
   },
 
@@ -192,7 +207,7 @@ const app = {
       btn.className = 'btn escolher-btn';
       btn.style.marginTop = '10px';
       btn.style.fontSize = '0.75rem';
-      btn.textContent = selecionado ? '✔ Selecionado' : 'Escolher ' + esp.nome;
+      btn.textContent = selecionado ? (typeof t==='function'?t('common.selected'):'✔ Selecionado') : (typeof t==='function'?t('common.select',{name:esp.nome}):('Escolher ' + esp.nome));
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         this.escolherEspecie(id);
@@ -204,14 +219,14 @@ const app = {
       if (esp.custom) {
         const badge = document.createElement('div');
         badge.className = 'especie-badge';
-        badge.textContent = 'SEU PET';
+        badge.textContent = typeof t==='function'?t('common.yourPet'):'SEU PET';
         card.appendChild(badge);
 
         const remover = document.createElement('button');
         remover.type = 'button';
         remover.className = 'especie-remover';
-        remover.title = 'Remover pet personalizado';
-        remover.setAttribute('aria-label', 'Remover ' + esp.nome);
+        remover.title = typeof t==='function'?t('common.remove'):'Remover';
+        remover.setAttribute('aria-label', (typeof t==='function'?t('common.remove'):'Remover') + ' ' + esp.nome);
         remover.textContent = '✕';
         remover.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -291,14 +306,14 @@ const app = {
 
     const descricao = inputDesc.value.trim();
     if (!descricao) {
-      status.textContent = 'Descreva o pet antes de gerar (ex.: gato cibernético roxo com olhos de neon).';
+      status.textContent = typeof t==='function'?t('msg.genNeedDesc'):'Descreva o pet antes de gerar.';
       inputDesc.focus();
       return;
     }
 
     const restante = Math.ceil((this._cooldownAte - Date.now()) / 1000);
     if (restante > 0) {
-      status.textContent = `Aguarde ${restante}s para gerar outra imagem (limite do serviço gratuito).`;
+      status.textContent = typeof t==='function'?t('msg.genCooldown',{s:restante}):`Aguarde ${restante}s para gerar outra imagem.`;
       return;
     }
 
@@ -315,7 +330,7 @@ const app = {
     if (placeholder) placeholder.hidden = true;
     if (loading) loading.hidden = false;
     img.hidden = true;
-    status.textContent = variar ? 'Variando a imagem...' : 'Gerando imagem... isso pode levar alguns segundos.';
+    status.textContent = variar ? (typeof t==='function'?t('msg.genVarying'):'Variando a imagem...') : (typeof t==='function'?t('msg.genBusy'):'Gerando imagem...');
     this.iniciarCooldownPet();
 
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -328,13 +343,13 @@ const app = {
       });
       if (!resposta.ok) {
         if (resposta.status === 429 || resposta.status === 402) {
-          throw new Error('O serviço gratuito limita 1 imagem a cada 45 segundos. Tente de novo em instantes.');
+          throw new Error(typeof t==='function'?t('msg.genLimit'):'O serviço gratuito limita 1 imagem a cada 45 segundos. Tente de novo em instantes.');
         }
-        throw new Error(`Não consegui gerar a imagem agora (HTTP ${resposta.status}).`);
+        throw new Error(typeof t==='function'?t('msg.genHttp',{status:resposta.status}):`Não consegui gerar a imagem agora (HTTP ${resposta.status}).`);
       }
       const blob = await resposta.blob();
       if (!blob.type || !blob.type.startsWith('image/')) {
-        throw new Error('O serviço devolveu uma resposta inesperada. Tente novamente.');
+        throw new Error(typeof t==='function'?t('msg.genUnexpected'):'O serviço devolveu uma resposta inesperada. Tente novamente.');
       }
 
       if (this._previewUrl) URL.revokeObjectURL(this._previewUrl);
@@ -345,15 +360,15 @@ const app = {
       if (placeholder) placeholder.hidden = true;
       if (actions) actions.hidden = false;
       this._petGerado = { imagem: url, prompt, seed, estilo, cor, descricao };
-      status.textContent = 'Imagem gerada! Clique em "Usar este pet" ou varie o resultado.';
+      status.textContent = typeof t==='function'?t('msg.genDone'):'Imagem gerada!';
       if (inputNome && !inputNome.value.trim()) {
         const sugestao = descricao.split(/[,.;]/)[0].trim().split(/\s+/).slice(0, 2).join(' ');
         inputNome.placeholder = sugestao ? `Ex.: ${sugestao}` : 'Ex.: Neon, Pixel, Luna';
       }
     } catch (erro) {
       const mensagem = erro && erro.name === 'AbortError'
-        ? 'A geração demorou demais. Tente novamente.'
-        : (erro && erro.message ? erro.message : 'Falha ao gerar a imagem.');
+        ? (typeof t==='function'?t('msg.genSlow'):'A geração demorou demais. Tente novamente.')
+        : (erro && erro.message ? erro.message : (typeof t==='function'?t('msg.genFail'):'Falha ao gerar a imagem.'));
       status.textContent = mensagem;
       if (placeholder) placeholder.hidden = false;
       if (actions) actions.hidden = true;
@@ -393,18 +408,18 @@ const app = {
     if (btnVariar) btnVariar.disabled = ocupado;
     if (!hint) return;
     if (this._gerandoPet) {
-      hint.textContent = 'Gerando imagem... isso pode levar alguns segundos.';
+      hint.textContent = typeof t==='function'?t('msg.genBusy'):'Gerando imagem...';
     } else if (restante > 0) {
-      hint.textContent = `Aguarde ${restante}s para gerar outra imagem (limite do serviço gratuito).`;
+      hint.textContent = typeof t==='function'?t('msg.genCooldown',{s:restante}):`Aguarde ${restante}s.`;
     } else {
-      hint.textContent = 'Grátis, sem cadastro. Você pode gerar outra imagem agora.';
+      hint.textContent = typeof t==='function'?t('custom.hintIdle'):'Grátis, sem cadastro.';
     }
   },
 
   usarPetGerado() {
     const status = document.getElementById('customPetStatus');
     if (!this._petGerado) {
-      if (status) status.textContent = 'Gere uma imagem primeiro.';
+      if (status) status.textContent = typeof t==='function'?t('msg.genNeedFirst'):'Gere uma imagem primeiro.';
       return;
     }
     const inputNome = document.getElementById('customPetNome');
@@ -444,21 +459,21 @@ const app = {
     const criado = this.especieSelecionada === id;
     if (criado) {
       this.show('simulador');
-      ui.mostrarNotificacao(`Pet "${nome}" criado! 🎉`, 'sucesso');
+      ui.mostrarNotificacao(typeof t==='function'?t('msg.created',{name:nome}):`Pet "${nome}" criado! 🎉`, 'sucesso');
     } else {
-      ui.mostrarNotificacao(`Pet "${nome}" salvo na galeria.`, 'sucesso');
+      ui.mostrarNotificacao(typeof t==='function'?t('msg.savedGallery',{name:nome}):`Pet "${nome}" salvo na galeria.`, 'sucesso');
     }
 
     this._petGerado = null;
     const actions = document.getElementById('customPetActions');
     if (actions) actions.hidden = true;
-    if (status) status.textContent = 'Pet criado! Ele já está na galeria de espécies.';
+    if (status) status.textContent = typeof t==='function'?t('msg.createdGallery'):'Pet criado!';
   },
 
   removerPetCustom(id) {
     const esp = ESPECIES[id];
     if (!esp || !esp.custom) return;
-    if (!window.confirm(`Remover o pet "${esp.nome}"? A imagem e o progresso dele serão apagados.`)) return;
+    if (!window.confirm(typeof t==='function'?t('msg.removeConfirm',{name:esp.nome}):`Remover o pet "${esp.nome}"?`)) return;
 
     if (window.sim && window.sim.especieId === id) {
       window.sim.parar();
@@ -479,7 +494,7 @@ const app = {
     }
     this.persistir();
     this.setupSelecaoEspecie();
-    ui.mostrarNotificacao('Pet personalizado removido.', 'info');
+    ui.mostrarNotificacao(typeof t==='function'?t('msg.removed'):'Pet removido.', 'info');
     if (document.getElementById('simulador').classList.contains('active')) {
       this.iniciarSimulador(this.especieSelecionada);
     }

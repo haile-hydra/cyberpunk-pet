@@ -129,7 +129,20 @@ function registrarEspecieCustom(esp) {
 }
 
 function getEspecie(id) {
-  return ESPECIES[id] || ESPECIES.tamagotchi;
+  const base = ESPECIES[id] || ESPECIES.tamagotchi;
+  if (typeof t !== 'function' || base.custom) return base;
+  const key = id;
+  const nome = t('species.' + key + '.name', null);
+  const desc = t('species.' + key + '.desc', null);
+  const personalidade = t('species.' + key + '.personality', null);
+  // t() returns the key when missing; only overlay when translation exists
+  return {
+    ...base,
+    nome: (nome && nome !== 'species.' + key + '.name') ? nome : base.nome,
+    nomePet: (nome && nome !== 'species.' + key + '.name') ? nome : base.nomePet || base.nome,
+    desc: (desc && desc !== 'species.' + key + '.desc') ? desc : base.desc,
+    personalidade: (personalidade && personalidade !== 'species.' + key + '.personality') ? personalidade : base.personalidade
+  };
 }
 
 function getTracos(id) {
