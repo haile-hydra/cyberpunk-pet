@@ -1,0 +1,14 @@
+{
+  "name": "Cyberpunk Pet",
+  "short_name": "CyberPet",
+  "description": "A cyberpunk virtual pet you can care for, chat with, and evolve.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#050510",
+  "theme_color": "#050510",
+  "icons": [
+    { "src": "assets/images/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/images/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

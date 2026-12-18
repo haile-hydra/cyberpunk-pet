@@ -272,64 +272,64 @@ class Pet {
   }
 
   alimentar() {
-    if (!this.vivo) return this.falha('O pet não está mais vivo.');
-    if (this.fome <= 2) return this.falha('O pet já está de barriga cheia. 🥴');
+    if (!this.vivo) return this.falha(typeof t==='function'?t('pet.dead'):'O pet não está mais vivo.');
+    if (this.fome <= 2) return this.falha(typeof t==='function'?t('pet.full'):'O pet já está de barriga cheia. 🥴');
     this.fome = limitar(this.fome - 30);
     this.felicidade = limitar(this.felicidade + 8);
     this.registrarAcao('alimentar');
-    return this.sucesso('🍔 Alimentado! Fome -30, Felicidade +8', 5, 2);
+    return this.sucesso(typeof t==='function'?t('pet.fed'):'🍔 Alimentado! Fome -30, Felicidade +8', 5, 2);
   }
 
   brincar() {
-    if (!this.vivo) return this.falha('O pet não está mais vivo.');
-    if (this.energia < 15) return this.falha('Cansado demais para brincar. Tente dormir antes. 😴');
+    if (!this.vivo) return this.falha(typeof t==='function'?t('pet.dead'):'O pet não está mais vivo.');
+    if (this.energia < 15) return this.falha(typeof t==='function'?t('pet.tooTired'):'Cansado demais para brincar. Tente dormir antes. 😴');
     const bonus = Math.round(18 * this.tracos.brincar);
     this.felicidade = limitar(this.felicidade + bonus);
     this.fome = limitar(this.fome + 12);
     this.energia = limitar(this.energia - 15);
     this.higiene = limitar(this.higiene - 5);
     this.registrarAcao('brincar');
-    return this.sucesso(`🎮 Brincou bastante! Felicidade +${bonus}, Fome +12, Energia -15`, 10, 4);
+    return this.sucesso(typeof t==='function'?t('pet.played',{bonus}):`🎮 Brincou bastante! Felicidade +${bonus}, Fome +12, Energia -15`, 10, 4);
   }
 
   dormir() {
-    if (!this.vivo) return this.falha('O pet não está mais vivo.');
-    if (this.energia >= 98) return this.falha('O pet não está com sono agora.');
+    if (!this.vivo) return this.falha(typeof t==='function'?t('pet.dead'):'O pet não está mais vivo.');
+    if (this.energia >= 98) return this.falha(typeof t==='function'?t('pet.notSleepy'):'O pet não está com sono agora.');
     const bonus = Math.round(40 * this.tracos.dormir);
     this.energia = limitar(this.energia + bonus);
     this.fome = limitar(this.fome + 8);
     this.felicidade = limitar(this.felicidade + 5);
     this.registrarAcao('dormir');
-    return this.sucesso(`😴 Cochilo revigorante! Energia +${bonus}`, 2, 1);
+    return this.sucesso(typeof t==='function'?t('pet.slept',{bonus}):`😴 Cochilo revigorante! Energia +${bonus}`, 2, 1);
   }
 
   limpar() {
-    if (!this.vivo) return this.falha('O pet não está mais vivo.');
-    if (this.higiene >= 98) return this.falha('O pet já está limpinho. 🧼');
+    if (!this.vivo) return this.falha(typeof t==='function'?t('pet.dead'):'O pet não está mais vivo.');
+    if (this.higiene >= 98) return this.falha(typeof t==='function'?t('pet.alreadyClean'):'O pet já está limpinho. 🧼');
     this.higiene = limitar(this.higiene + 40);
     this.felicidade = limitar(this.felicidade + 8);
     this.energia = limitar(this.energia - 5);
     this.registrarAcao('limpar');
-    return this.sucesso('🧼 Banho tomado! Higiene +40, Felicidade +8', 4, 2);
+    return this.sucesso(typeof t==='function'?t('pet.cleaned'):'🧼 Banho tomado! Higiene +40, Felicidade +8', 4, 2);
   }
 
   carinho() {
-    if (!this.vivo) return this.falha('O pet não está mais vivo.');
-    if (this.felicidade >= 100) return this.falha('O pet já está transbordando de felicidade! 💖');
+    if (!this.vivo) return this.falha(typeof t==='function'?t('pet.dead'):'O pet não está mais vivo.');
+    if (this.felicidade >= 100) return this.falha(typeof t==='function'?t('pet.veryHappy'):'O pet já está transbordando de felicidade! 💖');
     this.felicidade = limitar(this.felicidade + 15);
     this.registrarAcao('carinho');
-    return this.sucesso('🤗 Carinho recebido! Felicidade +15', 3, 4);
+    return this.sucesso(typeof t==='function'?t('pet.petted'):'🤗 Carinho recebido! Felicidade +15', 3, 4);
   }
 
   remedio() {
-    if (!this.vivo) return this.falha('O pet não está mais vivo.');
+    if (!this.vivo) return this.falha(typeof t==='function'?t('pet.dead'):'O pet não está mais vivo.');
     const precisa = this.saude < 98 || this.fome > 95 || this.higiene < 10 || this.energia <= 0 || this.felicidade <= 0;
-    if (!precisa) return this.falha('O pet não precisa de remédio agora.');
+    if (!precisa) return this.falha(typeof t==='function'?t('pet.noMed'):'O pet não precisa de remédio agora.');
     this.saude = limitar(this.saude + 25);
     this.felicidade = limitar(this.felicidade - 8); // não gosta de remédio
     this.fome = limitar(this.fome - 5);
     this.registrarAcao('remedio');
-    return this.sucesso('💊 Remédio tomado! Saúde +25 (ele não gostou muito... Felicidade -8)', 3, 0);
+    return this.sucesso(typeof t==='function'?t('pet.medicated'):'💊 Remédio tomado! Saúde +25 (ele não gostou muito... Felicidade -8)', 3, 0);
   }
 
   /* Ajusta estatísticas de forma genérica (usado pela conversa com a IA). */

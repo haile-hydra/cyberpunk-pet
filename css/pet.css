@@ -1,0 +1,74 @@
+/* v2 pet view / rooms */
+.pet-screen { height: 260px; overflow: hidden; position: relative; background: radial-gradient(ellipse at 50% 20%, #1a1a3a 0%, #050510 70%); }
+.pet-scene { position:absolute; inset:0; pointer-events:none; transition: opacity .3s; }
+.pet-screen[data-room="quarto"] .pet-scene { background: linear-gradient(180deg, rgba(40,20,70,0.2), rgba(0,0,0,0)), radial-gradient(circle at 80% 20%, rgba(255,255,150,0.12), transparent 25%); }
+.pet-screen[data-room="cozinha"] .pet-scene { background: linear-gradient(180deg, rgba(60,30,10,0.25), rgba(0,0,0,0)), radial-gradient(circle at 20% 30%, rgba(255,180,0,0.12), transparent 25%); }
+.pet-screen[data-room="banheiro"] .pet-scene { background: linear-gradient(180deg, rgba(0,50,80,0.25), rgba(0,0,0,0)), radial-gradient(circle at 70% 30%, rgba(0,243,255,0.12), transparent 30%); }
+.pet-screen[data-room="play"] .pet-scene { background: linear-gradient(180deg, rgba(10,40,20,0.25), rgba(0,0,0,0)), radial-gradient(circle at 50% 30%, rgba(255,0,255,0.1), transparent 35%); }
+.pet-screen[data-room="quarto"]::before { content:'🪟'; position:absolute; right:18px; top:18px; font-size:28px; opacity:.5; z-index:1; }
+.pet-screen[data-room="cozinha"]::before { content:'🍽️'; position:absolute; left:18px; top:18px; font-size:24px; opacity:.45; z-index:1; }
+.pet-screen[data-room="banheiro"]::before { content:'🚿'; position:absolute; left:18px; top:18px; font-size:24px; opacity:.45; z-index:1; }
+.pet-screen[data-room="play"]::before { content:'⭐'; position:absolute; right:18px; top:18px; font-size:24px; opacity:.45; z-index:1; }
+
+.pet-emoji-wrap { width: 100%; height: 100%; display:flex; align-items:center; justify-content:center; z-index:2; cursor:pointer; }
+.pet-svg-wrap { width: min(240px, 70vw); height: 220px; filter: drop-shadow(0 0 10px rgba(0,243,255,0.25)); }
+.pet-svg-wrap svg { width:100%; height:100%; overflow:visible; }
+.pet-emoji-img { max-height: 200px; max-width: 90%; object-fit:contain; border-radius:10px; }
+
+/* SVG animations */
+#petFloat { animation: petIdle 2.8s ease-in-out infinite; transform-origin: 110px 150px; }
+#shadow { animation: shadowIdle 2.8s ease-in-out infinite; transform-origin: 110px 188px; }
+@keyframes petIdle { 0%,100%{ transform: translateY(0) scale(1);} 50%{ transform: translateY(-6px) scale(1.01);} }
+@keyframes shadowIdle { 0%,100%{ transform: scaleX(1); opacity:.35;} 50%{ transform: scaleX(.85); opacity:.2;} }
+
+#eyeL, #eyeR { transform-origin: center; animation: blinkEyes 4.5s infinite; }
+#eyeLgrp { transform-origin: 95px 100px; }
+#eyeRgrp { transform-origin: 125px 100px; }
+@keyframes blinkEyes { 0%,46%,48%,100% { transform: scaleY(1);} 47% { transform: scaleY(0.1);} }
+
+#petFloat.act-feed { animation: actFeed .35s ease-in-out 4; }
+#petFloat.act-play { animation: actPlay .35s ease-in-out 5; }
+#petFloat.act-sleep { animation: actSleep 2s ease-in-out 1 forwards; }
+#petFloat.act-clean { animation: actClean .3s ease-in-out 5; }
+#petFloat.act-pet { animation: actPet .45s ease-in-out 3; }
+#petFloat.act-med { animation: actMed .15s linear 6; }
+#petFloat.act-chat { animation: actChat .3s ease-in-out 4; }
+@keyframes actFeed { 0%,100%{transform:translateY(0) scale(1)} 40%{transform:translateY(6px) scale(1.04,.96)} 70%{transform:translateY(-4px) scale(.98,1.03)} }
+@keyframes actPlay { 0%,100%{transform:translateY(0) rotate(0)} 25%{transform:translateY(-22px) rotate(-8deg)} 75%{transform:translateY(-10px) rotate(8deg)} }
+@keyframes actSleep { 0%{transform:translateY(0)} 100%{transform:translateY(18px) scale(.98)} }
+@keyframes actClean { 0%,100%{transform:translateX(0) rotate(0)} 25%{transform:translateX(-8px) rotate(-4deg)} 75%{transform:translateX(8px) rotate(4deg)} }
+@keyframes actPet { 0%,100%{transform:scale(1)} 40%{transform:scale(1.06) translateY(-4px)} }
+@keyframes actMed { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+@keyframes actChat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px) scale(1.02)} }
+
+.pet-screen.sleeping { filter: brightness(0.7) saturate(0.6); }
+.pet-screen.sleeping .pet-scene { background: radial-gradient(circle at 80% 20%, rgba(100,120,255,0.15), transparent 30%), linear-gradient(180deg,#0a0a2a,#000) !important; }
+
+.pet-speech { position:absolute; left:50%; top:10px; transform:translateX(-50%); max-width:85%; background:rgba(0,0,0,0.75); border:1px solid rgba(0,243,255,0.5); color:#dff; padding:6px 10px; border-radius:10px; font-size:0.68rem; line-height:1.35; z-index:6; opacity:0; pointer-events:none; transition:opacity .2s; text-align:center; }
+.pet-speech.show { opacity:1; }
+.pet-speech::after { content:''; position:absolute; left:50%; bottom:-6px; width:10px; height:10px; background:rgba(0,0,0,0.75); border-right:1px solid rgba(0,243,255,0.5); border-bottom:1px solid rgba(0,243,255,0.5); transform:translateX(-50%) rotate(45deg); }
+
+/* room bar */
+.pet-room-bar { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+.room-btn { background:rgba(0,0,0,0.5); color:#9bd; border:1px solid #2a3a4a; padding:6px 10px; font-family:'Courier New',monospace; font-size:0.68rem; cursor:pointer; border-radius:4px; }
+.room-btn:hover { border-color:#00f3ff; color:#00f3ff; }
+.room-btn.active { border-color:#ff00ff; color:#ff00ff; box-shadow:0 0 10px rgba(255,0,255,0.25); background:rgba(255,0,255,0.08); }
+
+/* HUD */
+.pet-hud { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:6px 0 10px; padding:8px; background:rgba(0,0,0,0.35); border:1px solid #1f3344; }
+.hud-coins,.hud-streak { color:#ffd700; font-size:0.8rem; font-weight:bold; padding:4px 8px; background:rgba(0,0,0,0.4); border:1px solid #443a10; border-radius:4px; }
+.hud-streak { color:#ff9a5c; border-color:#4a2a10; }
+.hud-btn { background:transparent; color:#bfefff; border:1px solid #355; padding:5px 10px; font-family:'Courier New',monospace; font-size:0.68rem; cursor:pointer; border-radius:4px; margin-left:auto; }
+.hud-btn + .hud-btn { margin-left:0; }
+.hud-btn:hover { color:#00f3ff; border-color:#00f3ff; box-shadow:0 0 8px rgba(0,243,255,0.25); }
+
+@media (max-width: 700px) {
+  .pet-screen { height: 230px; }
+  .pet-svg-wrap { width: min(210px, 72vw); height: 190px; }
+  .pet-hud { gap:6px; }
+  .hud-btn { margin-left:0; font-size:0.64rem; padding:5px 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #petFloat, #shadow, #eyeL, #eyeR, .pet-emoji { animation: none !important; }
+  .pet-screen, .pet-speech, .room-btn, .hud-btn { transition: none !important; }
+}

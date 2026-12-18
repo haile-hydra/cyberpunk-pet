@@ -113,10 +113,29 @@
           <span class="pet-idade" id="petIdade">0.0 dias</span>
           <span class="pet-nivel-label"><span data-i18n="sim.level">Nível</span> <span id="petNivel">1</span> <small id="petFase" class="pet-fase">Bebê</small></span>
         </div>
-        <div class="pet-screen" id="petScreen">
+        <div class="pet-hud">
+          <div class="hud-coins" title="Coins">🪙 <span id="hudCoins">0</span></div>
+          <div class="hud-streak" title="Streak">🔥 <span id="hudStreak">0</span></div>
+          <button type="button" class="hud-btn" id="btnOpenShop" data-i18n="hud.shop">🛒 Loja</button>
+          <button type="button" class="hud-btn" id="btnOpenBag" data-i18n="hud.bag">🎒 Bolsa</button>
+          <button type="button" class="hud-btn" id="btnOpenGames" data-i18n="hud.games">🎮 Mini-games</button>
+          <button type="button" class="hud-btn" id="btnOpenSettings" data-i18n="hud.settings">⚙️</button>
+        </div>
+        <div class="pet-room-bar" id="petRoomBar">
+          <button type="button" class="room-btn active" data-room="quarto" data-i18n="room.bedroom">🛏️ Quarto</button>
+          <button type="button" class="room-btn" data-room="cozinha" data-i18n="room.kitchen">🍽️ Cozinha</button>
+          <button type="button" class="room-btn" data-room="banheiro" data-i18n="room.bathroom">🚿 Banheiro</button>
+          <button type="button" class="room-btn" data-room="play" data-i18n="room.play">🕹️ Play</button>
+        </div>
+        <div class="pet-screen" id="petScreen" data-room="quarto">
+          <div class="pet-scene" id="petScene" aria-hidden="true"></div>
           <span id="petAcaoLabel" class="pet-acao-label" aria-live="polite"></span>
-          <span id="petEmoji" class="pet-emoji">^_^</span>
+          <div id="petEmoji" class="pet-emoji pet-emoji-wrap">
+            <div class="pet-svg-wrap" id="petSvgWrap"></div>
+            <img id="petCustomImg" class="pet-emoji-img" alt="pet" style="display:none" />
+          </div>
           <span id="petReacoes" class="pet-reacoes" aria-hidden="true"></span>
+          <div class="pet-speech" id="petSpeech" aria-live="polite"></div>
           <span id="petHumor" class="pet-humor" data-i18n="sim.log.init">[Sistema] Pet inicializado.</span>
         </div>
         <div class="pet-stats-legend" aria-hidden="true">
@@ -147,8 +166,25 @@
           <button type="button" class="pet-btn" data-acao="remedio" title="Atalho: tecla 6"><span data-i18n="sim.action.meds">💊 Remédio</span> <kbd>6</kbd></button>
         </div>
 
+        <div class="pet-panels" id="petPanels">
+          <div class="pet-panel" id="panelQuests">
+            <div class="panel-head"><span data-i18n="hud.quests">📋 Missões diárias</span><span class="panel-sub" id="questReset"></span></div>
+            <div id="questList" class="quest-list"></div>
+          </div>
+        </div>
+
+        <div class="modal-overlay" id="modalOverlay" hidden>
+          <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-head"><span id="modalTitle">Modal</span><button type="button" class="modal-close" id="modalClose">✕</button></div>
+            <div class="modal-body" id="modalBody"></div>
+          </div>
+        </div>
+
         <div class="pet-chat">
-          <div class="pet-chat-titulo"><span data-i18n="sim.chat.title">💬 Converse com seu pet</span> <span data-i18n="sim.chat.subtitle">(ele pensa, sente e lembra!)</span></div>
+          <div class="pet-chat-titulo">
+            <span data-i18n="sim.chat.title">💬 Converse com seu pet</span> <span data-i18n="sim.chat.subtitle">(ele pensa, sente e lembra!)</span>
+            <button type="button" class="chat-toggle" id="btnToggleChat" data-i18n="hud.chatToggle">↕</button>
+          </div>
           <div class="pet-chat-messages" id="petChatMessages" aria-live="polite"></div>
           <div class="pet-chat-sugestoes">
             <button type="button" class="chip" data-pet-sugestao="Oi!" data-i18n="sim.chat.suggestion.hi">Oi!</button>
@@ -264,6 +300,10 @@ void loop() {
 <script src="js/i18n.js"></script>
 <script src="js/matrix.js"></script>
 <script src="js/pet.js"></script>
+<script src="js/game.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/petview.js"></script>
+<script src="js/minigames.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/simulator.js"></script>
 <script src="js/ui.js"></script>

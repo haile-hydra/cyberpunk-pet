@@ -37,12 +37,14 @@ const app = {
 
   init() {
     if (typeof initI18n === 'function') initI18n();
-    // As espécies personalizadas precisam existir antes de validar o pet salvo.
     this.customPets = this.carregarPetsCustom();
     this.customPets.forEach(registrarEspecieCustom);
 
     this.dados = this.carregarDados();
     this.especieSelecionada = this.dados.especieSelecionada;
+    this.game = (typeof GameState !== 'undefined') ? GameState.load() : null;
+    window.gameState = this.game;
+    if (this.game && typeof AudioSys !== 'undefined') AudioSys.init(this.game.settings);
 
     const codeInput = document.getElementById('codeInput');
     if (codeInput) {
@@ -59,8 +61,14 @@ const app = {
     this.setupGeradorPet();
     this.setupAtalhos();
     this.setupIdioma();
+    this.setupGameUI();
     if (typeof applyI18n === 'function') applyI18n();
     window.sim = null;
+    this.renderHUD();
+    this.renderQuests();
+    this.applySettings();
+    this.showBetaBadge();
+    this.registerSW();
   },
 
   /* ---------- Persistência ---------- */
@@ -905,6 +913,357 @@ const app = {
       if (r.chave.some(k => t.includes(k))) return r.resp;
     }
     return 'Interessante! Pode me contar mais? Posso ajudar com programação ESP32, montagem do hardware, status e dicas do seu pet — ou você pode conversar diretamente com ele no Simulador. 💬';
+  },
+
+  /* ---------- v2 Game UI ---------- */
+  setupGameUI() {
+    const byId = (id)=>document.getElementById(id);
+    const roomBar = byId('petRoomBar');
+    if (roomBar) {
+      roomBar.addEventListener('click', (e)=>{
+        const btn = e.target.closest('[data-room]');
+        if (!btn) return;
+        this.setRoom(btn.dataset.room);
+      });
+    }
+    const screen = byId('petScreen');
+    if (screen) {
+      screen.addEventListener('click', (e)=>{
+        if (e.target.closest('button,input,a,select,textarea')) return;
+        if (!window.sim || !window.sim.pet || !window.sim.pet.vivo) return;
+        // touch pet = carinho
+        window.sim.acao('carinho');
+      });
+    }
+    const bind = (id, fn)=>{ const el=byId(id); if(el) el.addEventListener('click', fn); };
+    bind('btnOpenShop', ()=>this.openShop());
+    bind('btnOpenBag', ()=>this.openBag());
+    bind('btnOpenGames', ()=>this.openGames());
+    bind('btnOpenSettings', ()=>this.openSettings());
+    bind('modalClose', ()=>this.closeModal());
+    const overlay = byId('modalOverlay');
+    if (overlay) overlay.addEventListener('click', (e)=>{ if(e.target===overlay) this.closeModal(); });
+    bind('btnToggleChat', ()=>{
+      const chat = document.querySelector('.pet-chat-messages');
+      const sug = document.querySelector('.pet-chat-sugestoes');
+      if (chat) chat.style.display = chat.style.display==='none' ? '' : 'none';
+      if (sug) sug.style.display = sug.style.display==='none' ? '' : 'none';
+    });
+
+    if (this.game) {
+      this.game.onChange(()=>{ this.renderHUD(); this.renderQuests(); });
+      if (this.game._loginBonus) {
+        setTimeout(()=>ui.mostrarNotificacao((typeof t==='function'?t('msg.loginBonus',{n:this.game._loginBonus,streak:this.game.streak.count}):`Bônus diário: +${this.game._loginBonus} moedas! 🔥`),'sucesso'), 800);
+      }
+    }
+  },
+
+  setRoom(room) {
+    const screen = document.getElementById('petScreen');
+    if (screen) screen.dataset.room = room;
+    document.querySelectorAll('.room-btn[data-room]').forEach(b=>b.classList.toggle('active', b.dataset.room===room));
+    // small flavor
+    if (window.sim && window.sim.pet && window.sim.pet.vivo) {
+      const msg = ({quarto:'sim.room.quarto', cozinha:'sim.room.cozinha', banheiro:'sim.room.banheiro', play:'sim.room.play'})[room];
+      if (msg && typeof t==='function') { /* no spam log */ }
+    }
+  },
+
+  onPetAction(actionName, tipo) {
+    if (!this.game) return;
+    this.game.trackAction(actionName);
+    if (actionName === 'brincar' || actionName === 'alimentar' || actionName === 'limpar' || actionName === 'dormir') {
+      // auto room
+      const roomMap = { alimentar:'cozinha', brincar:'play', dormir:'quarto', limpar:'banheiro', carinho:'quarto', remedio:'banheiro' };
+      if (roomMap[actionName]) this.setRoom(roomMap[actionName]);
+    }
+    this.renderHUD();
+    this.renderQuests();
+    this.checkAchievements();
+  },
+
+  renderHUD() {
+    if (!this.game) return;
+    const coins = document.getElementById('hudCoins');
+    const streak = document.getElementById('hudStreak');
+    if (coins) coins.textContent = String(this.game.coins);
+    if (streak) streak.textContent = String(this.game.streak.count || 0);
+  },
+
+  renderQuests() {
+    if (!this.game) return;
+    this.game.ensureDaily();
+    const list = document.getElementById('questList');
+    if (!list) return;
+    list.innerHTML = '';
+    (this.game.daily.quests||[]).forEach(q=>{
+      const row = document.createElement('div');
+      row.className = 'quest' + (q.done ? ' done' : '');
+      const info = document.createElement('div'); info.className='quest-info';
+      const name = document.createElement('div'); name.className='quest-name';
+      name.textContent = (typeof t==='function' ? t(q.nameKey) : q.id);
+      const bar = document.createElement('div'); bar.className='quest-bar';
+      const fill = document.createElement('div'); fill.style.width = Math.min(100, (q.progress/q.target)*100)+'%';
+      bar.appendChild(fill);
+      info.append(name, bar);
+      const meta = document.createElement('div'); meta.className='quest-meta'; meta.textContent = `${q.progress}/${q.target} · 🪙${q.reward}`;
+      const btn = document.createElement('button'); btn.className='quest-claim'; btn.type='button';
+      btn.textContent = q.claimed ? '✓' : (q.done ? (typeof t==='function'?t('hud.claim'):'Claim') : '...');
+      btn.disabled = !q.done || q.claimed;
+      btn.addEventListener('click', ()=>{ const got=this.game.claimQuest(q.id); if(got){ if(typeof AudioSys!=='undefined') AudioSys.sfx('coin'); ui.mostrarNotificacao(`+${got} 🪙`, 'sucesso'); this.renderHUD(); this.renderQuests(); } });
+      row.append(info, meta, btn);
+      list.appendChild(row);
+    });
+  },
+
+  openModal(title, contentEl) {
+    const overlay = document.getElementById('modalOverlay');
+    const body = document.getElementById('modalBody');
+    const tEl = document.getElementById('modalTitle');
+    if (!overlay || !body) return;
+    tEl.textContent = title;
+    body.innerHTML = '';
+    if (typeof contentEl === 'string') body.innerHTML = contentEl;
+    else body.appendChild(contentEl);
+    overlay.hidden = false;
+  },
+  closeModal() {
+    const overlay = document.getElementById('modalOverlay');
+    if (overlay) overlay.hidden = true;
+    if (typeof MiniGames!=='undefined') MiniGames.stop();
+  },
+
+  openShop() {
+    if (!this.game) return;
+    const wrap = document.createElement('div');
+    const sections = [
+      { key:'food', label: typeof t==='function'?t('shop.section.food'):'Food', kinds:['food'] },
+      { key:'care', label: typeof t==='function'?t('shop.section.care'):'Care & fun', kinds:['toy','hygiene','med'] },
+      { key:'cos', label: typeof t==='function'?t('shop.section.cos'):'Cosmetics', kinds:['cosmetic'] },
+      { key:'room', label: typeof t==='function'?t('shop.section.room'):'Room', kinds:['room'] }
+    ];
+    sections.forEach(sec=>{
+      const h = document.createElement('div'); h.className='shop-section-title'; h.textContent=sec.label; wrap.appendChild(h);
+      const grid = document.createElement('div'); grid.className='shop-grid';
+      Object.values(SHOP_ITEMS).filter(it=>sec.kinds.includes(it.kind)).forEach(item=>{
+        const card = document.createElement('div'); card.className='shop-item';
+        const icon=document.createElement('div'); icon.className='shop-icon'; icon.textContent=item.icon;
+        const name=document.createElement('div'); name.className='shop-name'; name.textContent = typeof t==='function'?t(item.nameKey):item.id;
+        const desc=document.createElement('div'); desc.className='shop-desc'; desc.textContent = this.itemDesc(item);
+        const price=document.createElement('div'); price.className='shop-price'; price.textContent = `🪙 ${item.price}`;
+        const actions=document.createElement('div'); actions.className='shop-actions';
+        const buy=document.createElement('button'); buy.className='buy'; buy.type='button';
+        const owned = this.game.owned.includes(item.id);
+        buy.textContent = (item.kind==='cosmetic'||item.kind==='room') ? (owned ? (typeof t==='function'?t('shop.owned'):'Owned') : (typeof t==='function'?t('shop.buy'):'Buy')) : (typeof t==='function'?t('shop.buy'):'Buy');
+        buy.disabled = owned && (item.kind==='cosmetic'||item.kind==='room');
+        buy.addEventListener('click', ()=>{ const r=this.game.buy(item.id); if(r.ok){ if(typeof AudioSys!=='undefined') AudioSys.sfx('coin'); ui.mostrarNotificacao((typeof t==='function'?t('shop.bought'):'Bought!')+' '+item.icon,'sucesso'); this.renderHUD(); this.openShop(); } else { ui.mostrarNotificacao(r.reason==='coins'?(typeof t==='function'?t('shop.noCoins'):'Not enough coins'):(typeof t==='function'?t('shop.owned'):'Owned'),'erro'); }});
+        actions.appendChild(buy);
+        if ((item.kind==='cosmetic'||item.kind==='room') && owned) {
+          const eq=document.createElement('button'); eq.type='button';
+          const equipped = item.kind==='room' ? this.game.equipped.room.includes(item.id) : this.game.equipped[item.slot]===item.id;
+          eq.textContent = equipped ? (typeof t==='function'?t('shop.unequip'):'Unequip') : (typeof t==='function'?t('shop.equip'):'Equip');
+          eq.addEventListener('click', ()=>{ if(item.kind==='room') this.game.toggleRoom(item.id); else { if(this.game.equipped[item.slot]===item.id) this.game.unequip(item.slot); else this.game.equip(item.id); } if(window.sim) window.sim.render(); this.openShop(); });
+          actions.appendChild(eq);
+        }
+        card.append(icon,name,desc,price,actions);
+        grid.appendChild(card);
+      });
+      wrap.appendChild(grid);
+    });
+    this.openModal(typeof t==='function'?t('hud.shopTitle'):'Shop', wrap);
+  },
+
+  itemDesc(item) {
+    if (item.effects) {
+      const map = {fome:'Hunger', felicidade:'Happy', energia:'Energy', saude:'Health', higiene:'Hygiene', vinculo:'Bond'};
+      return Object.entries(item.effects).map(([k,v])=>`${v>0?'+':''}${v} ${k}`).join(', ');
+    }
+    return typeof t==='function'?t('shop.cosDesc'):'Cosmetic item';
+  },
+
+  openBag() {
+    if (!this.game) return;
+    const wrap = document.createElement('div');
+    const grid = document.createElement('div'); grid.className='inv-grid';
+    const ids = Object.keys(this.game.inventory);
+    if (!ids.length) { wrap.innerHTML = `<p style="color:#aaa">${typeof t==='function'?t('shop.emptyBag'):'Your bag is empty.'}</p>`; this.openModal(typeof t==='function'?t('hud.bagTitle'):'Bag', wrap); return; }
+    ids.forEach(id=>{
+      const item = SHOP_ITEMS[id]; if(!item) return;
+      const el = document.createElement('div'); el.className='inv-item';
+      el.innerHTML = `<div class="icon">${item.icon}</div><div class="name">${typeof t==='function'?t(item.nameKey):id}</div><div class="count">x${this.game.inventory[id]}</div>`;
+      const btn = document.createElement('button'); btn.type='button'; btn.textContent = typeof t==='function'?t('shop.use'):'Use';
+      btn.addEventListener('click', ()=> this.useInventoryItem(id));
+      el.appendChild(btn); grid.appendChild(el);
+    });
+    wrap.appendChild(grid);
+    this.openModal(typeof t==='function'?t('hud.bagTitle'):'Bag', wrap);
+  },
+
+  useInventoryItem(id) {
+    if (!this.game || !window.sim || !window.sim.pet) return;
+    const item = SHOP_ITEMS[id];
+    const used = this.game.useItem(id);
+    if (!used) return;
+    const pet = window.sim.pet;
+    const e = used.effects || {};
+    const map = {fome:'fome',felicidade:'felicidade',energia:'energia',saude:'saude',higiene:'higiene',vinculo:'vinculo'};
+    Object.keys(e).forEach(k=>{ if(map[k]) pet[map[k]] = Math.max(0, Math.min(100, pet[map[k]] + e[k])); });
+    // apply to action context
+    if (used.kind==='food') { pet.registrarAcao('alimentar'); this.setRoom('cozinha'); window.sim.animarAcao('comer'); window.sim.mostrarReacao(used.icon); if(typeof AudioSys!=='undefined') AudioSys.sfx('feed'); }
+    else if (used.kind==='toy') { pet.registrarAcao('brincar'); this.setRoom('play'); window.sim.animarAcao('brincar'); window.sim.mostrarReacao(used.icon); if(typeof AudioSys!=='undefined') AudioSys.sfx('play'); }
+    else if (used.kind==='med') { pet.registrarAcao('remedio'); this.setRoom('banheiro'); window.sim.animarAcao('remedio'); window.sim.mostrarReacao(used.icon); if(typeof AudioSys!=='undefined') AudioSys.sfx('med'); }
+    else if (used.kind==='hygiene') { pet.registrarAcao('limpar'); this.setRoom('banheiro'); window.sim.animarAcao('limpar'); window.sim.mostrarReacao(used.icon); if(typeof AudioSys!=='undefined') AudioSys.sfx('clean'); }
+    pet.ganharXP(6);
+    const fala = window.sim.mente ? window.sim.mente.fala(used.kind==='food'?'comer':used.kind==='toy'?'brincar':used.kind==='med'?'remedio':'limpar') : '';
+    if (fala) window.sim.falar(fala, 5000);
+    window.sim.log(`${used.icon} ${typeof t==='function'?t('shop.used'):'Used'} ${typeof t==='function'?t(used.nameKey):used.id}`);
+    window.sim.render(); window.sim.salvar();
+    this.game.trackAction(used.kind==='toy'?'brincar':used.kind==='food'?'alimentar':used.kind==='med'?'remedio':'limpar');
+    this.renderHUD(); this.renderQuests(); this.openBag();
+  },
+
+  openGames() {
+    if (!this.game || !window.sim) return;
+    const wrap = document.createElement('div');
+    const grid = document.createElement('div'); grid.className='mg-grid';
+    const games = [
+      { id:'catch', name: typeof t==='function'?t('mg.catch.name'):'Neon Catch', desc: typeof t==='function'?t('mg.catch.desc'):'Catch data packs, avoid glitches.' },
+      { id:'memory', name: typeof t==='function'?t('mg.memory.name'):'Memory Hack', desc: typeof t==='function'?t('mg.memory.desc'):'Repeat the neon sequence.' }
+    ];
+    games.forEach(g=>{
+      const card=document.createElement('div'); card.className='mg-card';
+      card.innerHTML = `<h4>${g.name}</h4><p>${g.desc}</p>`;
+      const btn=document.createElement('button'); btn.className='mg-play'; btn.type='button'; btn.textContent = typeof t==='function'?t('mg.play'):'Play';
+      btn.addEventListener('click', ()=> this.launchGame(g.id));
+      card.appendChild(btn); grid.appendChild(card);
+    });
+    wrap.appendChild(grid);
+    this.openModal(typeof t==='function'?t('hud.gamesTitle'):'Mini-games', wrap);
+  },
+
+  launchGame(id) {
+    const wrap = document.createElement('div');
+    const area = document.createElement('div'); wrap.appendChild(area);
+    const back = document.createElement('button'); back.type='button'; back.textContent = typeof t==='function'?t('mg.back'):'Back'; back.style.cssText='margin-top:10px;background:transparent;color:#aaa;border:1px solid #444;padding:6px 10px;font-family:inherit;cursor:pointer;border-radius:4px';
+    back.addEventListener('click', ()=>this.openGames());
+    wrap.appendChild(back);
+    this.openModal('Mini-game', wrap);
+    const onEnd = (res)=>{
+      const coins = Math.max(2, Math.floor((res.score||0)/5) + (res.win?10:2));
+      if (this.game) { this.game.addCoins(coins,'game'); this.game.trackGame(res.score||0); }
+      if (window.sim && window.sim.pet) {
+        window.sim.pet.felicidade = Math.min(100, window.sim.pet.felicidade + 8);
+        window.sim.pet.energia = Math.max(0, window.sim.pet.energia - 6);
+        window.sim.pet.fome = Math.min(100, window.sim.pet.fome + 4);
+        window.sim.pet.ganharXP(10);
+        window.sim.render(); window.sim.salvar();
+      }
+      ui.mostrarNotificacao(`+${coins} 🪙`, 'sucesso');
+      this.renderHUD(); this.renderQuests();
+    };
+    if (typeof MiniGames!=='undefined') MiniGames.launch(id, {container: area, onEnd});
+  },
+
+  openSettings() {
+    if (!this.game) return;
+    const wrap = document.createElement('div'); wrap.className='settings-grid';
+    const s = this.game.settings;
+    const mkToggle = (label, key) => {
+      const row=document.createElement('div'); row.className='setting-row';
+      const lab=document.createElement('label'); const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=!!s[key];
+      cb.addEventListener('change', ()=>{ s[key]=cb.checked; this.applySettings(); this.game.save(); });
+      lab.append(cb, document.createTextNode(' '+label)); row.appendChild(lab); return row;
+    };
+    wrap.appendChild(mkToggle(typeof t==='function'?t('settings.sound'):'Sound effects', 'sound'));
+    wrap.appendChild(mkToggle(typeof t==='function'?t('settings.tts'):'Pet voice (TTS)', 'tts'));
+    wrap.appendChild(mkToggle(typeof t==='function'?t('settings.motion'):'Animations', 'motion'));
+
+    const volRow=document.createElement('div'); volRow.className='setting-row';
+    volRow.innerHTML = `<span>${typeof t==='function'?t('settings.volume'):'Volume'}</span>`;
+    const range=document.createElement('input'); range.type='range'; range.min='0'; range.max='1'; range.step='0.05'; range.value=String(s.volume??0.5);
+    range.addEventListener('input', ()=>{ s.volume=parseFloat(range.value); this.applySettings(); this.game.save(); });
+    volRow.appendChild(range); wrap.appendChild(volRow);
+
+    const actions=document.createElement('div'); actions.className='settings-actions';
+    const exportBtn=document.createElement('button'); exportBtn.type='button'; exportBtn.textContent=typeof t==='function'?t('settings.export'):'Export save';
+    exportBtn.addEventListener('click', ()=>this.exportSave());
+    const importBtn=document.createElement('button'); importBtn.type='button'; importBtn.textContent=typeof t==='function'?t('settings.import'):'Import save';
+    importBtn.addEventListener('click', ()=>this.importSave());
+    const resetBtn=document.createElement('button'); resetBtn.type='button'; resetBtn.className='danger'; resetBtn.textContent=typeof t==='function'?t('settings.reset'):'Reset save';
+    resetBtn.addEventListener('click', ()=>this.resetSave());
+    actions.append(exportBtn, importBtn, resetBtn); wrap.appendChild(actions);
+
+    const note=document.createElement('p'); note.style.cssText='color:#888;font-size:.68rem;margin-top:10px;line-height:1.4';
+    note.textContent = typeof t==='function'?t('settings.note'):'Progress is saved locally in this browser.';
+    wrap.appendChild(note);
+    this.openModal(typeof t==='function'?t('hud.settingsTitle'):'Settings', wrap);
+  },
+
+  applySettings() {
+    if (!this.game) return;
+    const s=this.game.settings;
+    if (typeof AudioSys!=='undefined') { AudioSys.enabled=!!s.sound; AudioSys.tts=!!s.tts; AudioSys.volume=typeof s.volume==='number'?s.volume:0.5; }
+    document.documentElement.classList.toggle('reduce-motion', !s.motion);
+    document.documentElement.classList.toggle('high-contrast', !!s.contrast);
+  },
+
+  exportSave() {
+    try {
+      const data = this.game ? this.game.exportData() : '{}';
+      const blob = new Blob([data], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href=url; a.download='cyberpunk-pet-save.json'; a.click();
+      URL.revokeObjectURL(url);
+      ui.mostrarNotificacao(typeof t==='function'?t('settings.exported'):'Save exported!', 'sucesso');
+    } catch(e) { ui.mostrarNotificacao('Export failed', 'erro'); }
+  },
+  importSave() {
+    const input = document.createElement('input'); input.type='file'; input.accept='application/json';
+    input.addEventListener('change', async ()=>{
+      const file=input.files && input.files[0]; if(!file) return;
+      try {
+        const text = await file.text();
+        if (!this.game) this.game = new GameState({});
+        this.game.importData(text);
+        window.gameState=this.game;
+        this.applySettings();
+        this.renderHUD(); this.renderQuests();
+        ui.mostrarNotificacao(typeof t==='function'?t('settings.imported'):'Save imported!', 'sucesso');
+        setTimeout(()=>location.reload(), 600);
+      } catch(e) { ui.mostrarNotificacao(typeof t==='function'?t('settings.importFail'):'Import failed', 'erro'); }
+    });
+    input.click();
+  },
+  resetSave() {
+    if (!confirm(typeof t==='function'?t('settings.resetConfirm'):'Reset all local progress?')) return;
+    try { localStorage.removeItem(GAME_KEY); localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(CUSTOM_STORAGE_KEY); } catch(e) {}
+    location.reload();
+  },
+
+  checkAchievements() {
+    if (!this.game || !window.sim || !window.sim.pet) return;
+    const pet = window.sim.pet;
+    const g = this.game;
+    const unlock = (id, msg) => { if(g.unlockAchievement(id)){ ui.mostrarNotificacao(msg,'sucesso'); if(typeof AudioSys!=='undefined') AudioSys.sfx('win'); g.addCoins(20); } };
+    if (pet.nivel>=5) unlock('lvl5', '🏆 Level 5!');
+    if (pet.nivel>=10) unlock('lvl10', '🏆 Level 10!');
+    if ((g.stats.totalActions||0)>=20) unlock('care20', '🏆 20 cares!');
+    if ((g.streak.count||0)>=3) unlock('streak3', '🏆 3-day streak!');
+  },
+
+  showBetaBadge() {
+    const badge = document.createElement('div');
+    badge.id='v2-badge';
+    badge.textContent='v2 beta local';
+    badge.style.cssText='position:fixed;right:8px;bottom:8px;font-size:10px;color:#0aff0a;border:1px solid #0aff0a;padding:3px 6px;background:rgba(0,0,0,0.6);z-index:9999;opacity:.7;font-family:monospace';
+    document.body.appendChild(badge);
+  },
+
+  registerSW() {
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', ()=>{ navigator.serviceWorker.register('./sw.js').catch(()=>{}); });
+    }
   },
 
   gerarCodigoIA() {

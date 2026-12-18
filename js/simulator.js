@@ -143,6 +143,7 @@ class Simulator {
       this.log(resultado.msg);
       if (typeof ui !== 'undefined' && ui.mostrarNotificacao) ui.mostrarNotificacao(resultado.msg, 'erro');
       this.agitarPet();
+      if (typeof AudioSys!=='undefined') AudioSys.sfx('error');
     } else {
       this.log(`${resultado.msg}${resultado.xp ? ` (+${resultado.xp} XP)` : ''}`);
       this.animarAcao(tipo);
@@ -153,6 +154,8 @@ class Simulator {
         this.falar(fala, 6000);
       }
       if (resultado.niveis > 0) this.avisarNivel();
+      if (typeof AudioSys!=='undefined') { AudioSys.sfx(({comer:'feed',brincar:'play',dormir:'sleep',limpar:'clean',carinho:'pet',remedio:'med'})[tipo]||'click'); if(fala) AudioSys.speak(fala, this.especieId); }
+      if (typeof app!=='undefined' && app.onPetAction) app.onPetAction(m, tipo);
     }
     this.render();
     this.salvar();
@@ -187,6 +190,8 @@ class Simulator {
     this.animarAcao('conversar');
     this.mostrarReacao(resposta.icone || '💬');
     this.falar(resposta.texto, 9000);
+    if (typeof AudioSys!=='undefined') { AudioSys.sfx('msg'); AudioSys.speak(resposta.texto, this.especieId); }
+    if (typeof app!=='undefined' && app.onPetAction) app.onPetAction('conversar', 'conversar');
     this.render();
     this.salvar();
     return resposta;
@@ -207,36 +212,40 @@ class Simulator {
     const cor = especie.cor;
 
     const emojiEl = document.getElementById('petEmoji');
+    const customImg = document.getElementById('petCustomImg');
+    const svgWrap = document.getElementById('petSvgWrap');
+    const useImage = !!(especie.imagem && !especie.imagemFalhou);
     if (emojiEl) {
-      if (especie.imagem && !especie.imagemFalhou) {
-        let img = emojiEl.querySelector('img.pet-emoji-img');
-        if (!img) {
-          emojiEl.textContent = '';
-          img = document.createElement('img');
-          img.className = 'pet-emoji-img';
-          img.alt = especie.nome;
-          img.decoding = 'async';
-          img.onerror = () => {
-            especie.imagemFalhou = true;
-            img.remove();
-            emojiEl.textContent = getEmoji(this.especieId, this.pet.getExpressao(), this.emojiFrame);
-            emojiEl.className = 'pet-emoji' + (vivo ? '' : ' morto');
-          };
-          emojiEl.appendChild(img);
+      if (useImage) {
+        if (svgWrap) svgWrap.style.display = 'none';
+        if (customImg) {
+          customImg.style.display = 'block';
+          if (customImg.getAttribute('src') !== especie.imagem) customImg.src = especie.imagem;
+          customImg.alt = especie.nome;
+          customImg.style.filter = vivo ? '' : 'grayscale(1) brightness(0.45)';
+          customImg.onerror = () => { especie.imagemFalhou = true; this.render(); };
         }
-        if (img.getAttribute('src') !== especie.imagem) img.src = especie.imagem;
-        img.style.filter = vivo ? '' : 'grayscale(1) brightness(0.45)';
         emojiEl.style.color = vivo ? cor : '#ff0044';
-        emojiEl.className = 'pet-emoji com-imagem' + (vivo ? '' : ' morto');
+        emojiEl.className = 'pet-emoji pet-emoji-wrap com-imagem' + (vivo ? '' : ' morto');
       } else {
-        emojiEl.textContent = getEmoji(this.especieId, expr, this.emojiFrame);
+        if (customImg) customImg.style.display = 'none';
+        if (svgWrap) svgWrap.style.display = 'block';
         emojiEl.style.color = vivo ? cor : '#ff0044';
-        emojiEl.className = 'pet-emoji' + (vivo ? '' : ' morto');
+        emojiEl.className = 'pet-emoji pet-emoji-wrap' + (vivo ? '' : ' morto');
+        if (typeof PetView !== 'undefined' && svgWrap) {
+          if (!svgWrap.dataset.mounted) { PetView.mount(svgWrap); svgWrap.dataset.mounted = '1'; }
+          const acc = (typeof gameState !== 'undefined' && gameState.equipped) ? gameState.equipped : {};
+          PetView.render({ especieId: this.especieId, emotion: expr, action: this._acaoAtual || null, phase: (this.pet.getFase?this.pet.getFase():'Bebê'), accessories: acc, customImage: false, sleeping: this._dormindoVisual || false });
+        } else {
+          // fallback
+          emojiEl.textContent = getEmoji(this.especieId, expr, this.emojiFrame);
+        }
       }
     }
     const screen = document.getElementById('petScreen');
     if (screen) {
       screen.classList.toggle('morto', !vivo);
+      screen.classList.toggle('sleeping', !!this._dormindoVisual && vivo);
       screen.dataset.fase = (this.pet.getFase ? this.pet.getFase() : 'Bebê').toLowerCase();
     }
 
@@ -322,8 +331,14 @@ class Simulator {
     let texto = this.falaAtual && Date.now() < this.falaAte
       ? this.falaAtual
       : (this.pensamento || this.pet.getHumor());
-    if (texto.length > 105) texto = texto.slice(0, 102) + '…';
-    el.textContent = texto;
+    const curto = texto.length > 105 ? texto.slice(0, 102) + '…' : texto;
+    el.textContent = curto;
+    const speech = document.getElementById('petSpeech');
+    if (speech) {
+      const fala = this.falaAtual && Date.now() < this.falaAte ? this.falaAtual : '';
+      speech.textContent = fala;
+      speech.classList.toggle('show', !!fala);
+    }
   }
 
   falar(texto, duracaoMs = 7000) {
@@ -341,10 +356,12 @@ class Simulator {
     const classes = ['acao-comer', 'acao-brincar', 'acao-dormir', 'acao-limpar', 'acao-carinho', 'acao-remedio', 'acao-conversar'];
     classes.forEach(c => { screen.classList.remove(c); if (emoji) emoji.classList.remove(c); });
     const cls = 'acao-' + tipo;
-    // força reflow para reiniciar animação quando repete a mesma ação
     void screen.offsetWidth;
     screen.classList.add(cls);
     if (emoji) emoji.classList.add(cls);
+    this._acaoAtual = ({comer:'feed',brincar:'play',dormir:'sleep',limpar:'clean',carinho:'pet',remedio:'med',conversar:'chat'})[tipo] || null;
+    this._dormindoVisual = tipo === 'dormir';
+    if (typeof PetView !== 'undefined') { PetView.setAction(this._acaoAtual); if(this._dormindoVisual) PetView.setEmotion('dormindo'); }
 
     const rotulos = {
       comer: typeof t==='function'?t('actionLabel.comer'):'🍔 COMENDO...',
@@ -360,7 +377,6 @@ class Simulator {
       label.classList.toggle('visivel', !!rotulos[tipo]);
     }
 
-    // Reações extras para deixar a ação mais "legível"
     const extras = {
       comer: ['🍔', '😋', '✨'],
       brincar: ['🎮', '⭐', '😄'],
@@ -378,7 +394,11 @@ class Simulator {
     this._acaoTimer = setTimeout(() => {
       screen.classList.remove(cls);
       if (emoji) emoji.classList.remove(cls);
+      this._acaoAtual = null;
+      this._dormindoVisual = false;
+      if (typeof PetView !== 'undefined') PetView.setAction(null);
       if (label) { label.textContent = ''; label.classList.remove('visivel'); }
+      this.render();
     }, 1800);
   }
 
@@ -458,9 +478,9 @@ class Simulator {
     this.morteRegistrada = true;
     this.parar();
     this.atualizarBotoes();
-    this.log(`O pet morreu... ⚰️ (causa: ${this.pet.causaMorte || 'cuidados insuficientes'}). Use "Novo pet" para recomeçar.`);
+    this.log(typeof t==='function'?t('msg.dead'):`O pet morreu... ⚰️`);
     if (typeof ui !== 'undefined' && ui.mostrarNotificacao) {
-      ui.mostrarNotificacao('Seu pet morreu... ⚰️', 'erro');
+      ui.mostrarNotificacao(typeof t==='function'?t('msg.dead'):'Seu pet morreu... ⚰️', 'erro');
     }
     this.salvar();
   }
@@ -488,7 +508,7 @@ class Simulator {
 
   reiniciar() {
     if (this.pet.vivo && typeof window !== 'undefined' && typeof window.confirm === 'function') {
-      const ok = window.confirm('Começar um novo pet? O progresso e as conversas atuais serão perdidos.');
+      const ok = window.confirm(typeof t==='function'?t('msg.newConfirm'):'Começar um novo pet? O progresso e as conversas atuais serão perdidos.');
       if (!ok) return;
     }
     this.parar();
