@@ -3,6 +3,23 @@
    ============================================================ */
 
 const STORAGE_KEY = 'cyberpunkpet.v1';
+const CUSTOM_STORAGE_KEY = 'cyberpunkpet.custom.v1';
+const CUSTOM_MAX = 12;
+const CUSTOM_COOLDOWN_MS = 45000;
+
+const ESTILOS_PET = {
+  cyberpunk: 'cyberpunk neon digital art, glowing neon lights, dark background, highly detailed, vibrant colors',
+  pixel: '16-bit pixel art, retro game sprite, crisp pixels, limited palette, dark background',
+  cartoon: 'cute cartoon mascot, thick outlines, vibrant colors, sticker style, dark background',
+  anime: 'anime style, studio quality, vibrant colors, detailed, dark background',
+  realista: 'photorealistic, cinematic lighting, highly detailed, dark background'
+};
+
+function montarPromptPet(descricao, estilo, cor) {
+  const estiloTxt = ESTILOS_PET[estilo] || ESTILOS_PET.cyberpunk;
+  return `A cute virtual pet creature: ${descricao}. Main color ${cor}. ${estiloTxt}. ` +
+    'Full body, centered, front view, game avatar, square composition, no text, no watermark, no logo.';
+}
 
 const app = {
   sim: null,
@@ -11,8 +28,18 @@ const app = {
   codigoPadrao: '',
   compilando: false,
   _timerCodigo: null,
+  customPets: [],
+  _petGerado: null,
+  _previewUrl: null,
+  _gerandoPet: false,
+  _cooldownAte: 0,
+  _cooldownTimer: null,
 
   init() {
+    // As espécies personalizadas precisam existir antes de validar o pet salvo.
+    this.customPets = this.carregarPetsCustom();
+    this.customPets.forEach(registrarEspecieCustom);
+
     this.dados = this.carregarDados();
     this.especieSelecionada = this.dados.especieSelecionada;
 
@@ -28,6 +55,7 @@ const app = {
     this.setupSimulador();
     this.setupEditor();
     this.setupChat();
+    this.setupGeradorPet();
     this.setupAtalhos();
     window.sim = null;
   },
@@ -57,6 +85,29 @@ const app = {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.dados));
     } catch (e) {
       /* localStorage indisponível (modo privado etc.) */
+    }
+  },
+
+  /* ---------- Pets personalizados ---------- */
+  carregarPetsCustom() {
+    try {
+      const bruto = localStorage.getItem(CUSTOM_STORAGE_KEY);
+      if (!bruto) return [];
+      const lista = JSON.parse(bruto);
+      if (!Array.isArray(lista)) return [];
+      return lista
+        .filter(e => e && typeof e.id === 'string' && e.id.startsWith('custom_') && typeof e.imagem === 'string' && e.imagem)
+        .slice(-CUSTOM_MAX);
+    } catch (e) {
+      return [];
+    }
+  },
+
+  persistirPetsCustom() {
+    try {
+      localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(this.customPets));
+    } catch (e) {
+      ui.mostrarNotificacao('Não foi possível salvar o pet no navegador.', 'erro');
     }
   },
 
@@ -101,13 +152,27 @@ const app = {
     for (const [id, esp] of Object.entries(ESPECIES)) {
       const selecionado = id === this.especieSelecionada;
       const card = document.createElement('div');
-      card.className = 'especie-card' + (selecionado ? ' selecionado' : '');
+      card.className = 'especie-card' + (selecionado ? ' selecionado' : '') + (esp.custom ? ' custom' : '');
       card.style.borderColor = selecionado ? esp.cor : '#333';
       card.dataset.especie = id;
 
       const emoji = document.createElement('div');
       emoji.className = 'especie-emoji';
-      emoji.textContent = getEmoji(id, 'neutro');
+      emoji.style.color = esp.cor;
+      if (esp.imagem) {
+        const img = document.createElement('img');
+        img.className = 'especie-img';
+        img.src = esp.imagem;
+        img.alt = esp.nome;
+        img.loading = 'lazy';
+        img.onerror = () => {
+          img.remove();
+          emoji.textContent = getEmoji(id, 'neutro');
+        };
+        emoji.appendChild(img);
+      } else {
+        emoji.textContent = getEmoji(id, 'neutro');
+      }
 
       const nome = document.createElement('div');
       nome.className = 'especie-nome';
@@ -135,6 +200,26 @@ const app = {
       card.addEventListener('click', () => this.escolherEspecie(id));
 
       card.append(emoji, nome, desc, perso, btn);
+
+      if (esp.custom) {
+        const badge = document.createElement('div');
+        badge.className = 'especie-badge';
+        badge.textContent = 'SEU PET';
+        card.appendChild(badge);
+
+        const remover = document.createElement('button');
+        remover.type = 'button';
+        remover.className = 'especie-remover';
+        remover.title = 'Remover pet personalizado';
+        remover.setAttribute('aria-label', 'Remover ' + esp.nome);
+        remover.textContent = '✕';
+        remover.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.removerPetCustom(id);
+        });
+        card.appendChild(remover);
+      }
+
       container.appendChild(card);
     }
   },
@@ -168,6 +253,235 @@ const app = {
     ui.mostrarNotificacao('Espécie selecionada: ' + getEspecie(id).nome, 'sucesso');
     if (document.getElementById('simulador').classList.contains('active')) {
       this.iniciarSimulador(id);
+    }
+  },
+
+  /* ---------- Gerador de pet personalizado ---------- */
+  setupGeradorPet() {
+    const btnGerar = document.getElementById('btnGerarPet');
+    const btnVariar = document.getElementById('btnVariarPet');
+    const btnUsar = document.getElementById('btnUsarPet');
+    const inputDesc = document.getElementById('customPetDesc');
+    if (!btnGerar || !inputDesc) return;
+
+    btnGerar.addEventListener('click', () => this.gerarImagemPet(false));
+    if (btnVariar) btnVariar.addEventListener('click', () => this.gerarImagemPet(true));
+    if (btnUsar) btnUsar.addEventListener('click', () => this.usarPetGerado());
+    inputDesc.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        this.gerarImagemPet(false);
+      }
+    });
+    this.atualizarCooldownPet();
+  },
+
+  async gerarImagemPet(variar = false) {
+    if (this._gerandoPet) return;
+    const inputDesc = document.getElementById('customPetDesc');
+    const inputNome = document.getElementById('customPetNome');
+    const selectEstilo = document.getElementById('customPetEstilo');
+    const inputCor = document.getElementById('customPetCor');
+    const img = document.getElementById('customPetImg');
+    const placeholder = document.getElementById('customPetPlaceholder');
+    const loading = document.getElementById('customPetLoading');
+    const actions = document.getElementById('customPetActions');
+    const status = document.getElementById('customPetStatus');
+    if (!inputDesc || !img || !status) return;
+
+    const descricao = inputDesc.value.trim();
+    if (!descricao) {
+      status.textContent = 'Descreva o pet antes de gerar (ex.: gato cibernético roxo com olhos de neon).';
+      inputDesc.focus();
+      return;
+    }
+
+    const restante = Math.ceil((this._cooldownAte - Date.now()) / 1000);
+    if (restante > 0) {
+      status.textContent = `Aguarde ${restante}s para gerar outra imagem (limite do serviço gratuito).`;
+      return;
+    }
+
+    const estilo = selectEstilo ? selectEstilo.value : 'cyberpunk';
+    const cor = inputCor ? inputCor.value : '#ff00ff';
+    const prompt = montarPromptPet(descricao, estilo, cor);
+    const seed = Math.floor(Math.random() * 1000000000);
+    const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) +
+      `?width=512&height=512&nologo=true&safe=true&seed=${seed}`;
+
+    this._gerandoPet = true;
+    this._petGerado = null;
+    if (actions) actions.hidden = true;
+    if (placeholder) placeholder.hidden = true;
+    if (loading) loading.hidden = false;
+    img.hidden = true;
+    status.textContent = variar ? 'Variando a imagem...' : 'Gerando imagem... isso pode levar alguns segundos.';
+    this.iniciarCooldownPet();
+
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeout = controller ? setTimeout(() => controller.abort(), 90000) : null;
+
+    try {
+      const resposta = await fetch(url, {
+        signal: controller ? controller.signal : undefined,
+        cache: 'no-store'
+      });
+      if (!resposta.ok) {
+        if (resposta.status === 429 || resposta.status === 402) {
+          throw new Error('O serviço gratuito limita 1 imagem a cada 45 segundos. Tente de novo em instantes.');
+        }
+        throw new Error(`Não consegui gerar a imagem agora (HTTP ${resposta.status}).`);
+      }
+      const blob = await resposta.blob();
+      if (!blob.type || !blob.type.startsWith('image/')) {
+        throw new Error('O serviço devolveu uma resposta inesperada. Tente novamente.');
+      }
+
+      if (this._previewUrl) URL.revokeObjectURL(this._previewUrl);
+      this._previewUrl = URL.createObjectURL(blob);
+      img.src = this._previewUrl;
+      img.hidden = false;
+      if (typeof img.decode === 'function') await img.decode().catch(() => {});
+      if (placeholder) placeholder.hidden = true;
+      if (actions) actions.hidden = false;
+      this._petGerado = { imagem: url, prompt, seed, estilo, cor, descricao };
+      status.textContent = 'Imagem gerada! Clique em "Usar este pet" ou varie o resultado.';
+      if (inputNome && !inputNome.value.trim()) {
+        const sugestao = descricao.split(/[,.;]/)[0].trim().split(/\s+/).slice(0, 2).join(' ');
+        inputNome.placeholder = sugestao ? `Ex.: ${sugestao}` : 'Ex.: Neon, Pixel, Luna';
+      }
+    } catch (erro) {
+      const mensagem = erro && erro.name === 'AbortError'
+        ? 'A geração demorou demais. Tente novamente.'
+        : (erro && erro.message ? erro.message : 'Falha ao gerar a imagem.');
+      status.textContent = mensagem;
+      if (placeholder) placeholder.hidden = false;
+      if (actions) actions.hidden = true;
+      // Erros de rede/HTTP não devem prender o usuário no cooldown de 45s.
+      if (!/429|45 segundos|limita/i.test(mensagem)) {
+        this._cooldownAte = 0;
+        this.atualizarCooldownPet();
+      }
+    } finally {
+      if (timeout) clearTimeout(timeout);
+      this._gerandoPet = false;
+      if (loading) loading.hidden = true;
+      this.atualizarCooldownPet();
+    }
+  },
+
+  iniciarCooldownPet() {
+    this._cooldownAte = Date.now() + CUSTOM_COOLDOWN_MS;
+    if (this._cooldownTimer) clearInterval(this._cooldownTimer);
+    this.atualizarCooldownPet();
+    this._cooldownTimer = setInterval(() => {
+      this.atualizarCooldownPet();
+      if (Date.now() >= this._cooldownAte) {
+        clearInterval(this._cooldownTimer);
+        this._cooldownTimer = null;
+      }
+    }, 1000);
+  },
+
+  atualizarCooldownPet() {
+    const btnGerar = document.getElementById('btnGerarPet');
+    const btnVariar = document.getElementById('btnVariarPet');
+    const hint = document.getElementById('customPetHint');
+    const restante = Math.max(0, Math.ceil((this._cooldownAte - Date.now()) / 1000));
+    const ocupado = this._gerandoPet || restante > 0;
+    if (btnGerar) btnGerar.disabled = ocupado;
+    if (btnVariar) btnVariar.disabled = ocupado;
+    if (!hint) return;
+    if (this._gerandoPet) {
+      hint.textContent = 'Gerando imagem... isso pode levar alguns segundos.';
+    } else if (restante > 0) {
+      hint.textContent = `Aguarde ${restante}s para gerar outra imagem (limite do serviço gratuito).`;
+    } else {
+      hint.textContent = 'Grátis, sem cadastro. Você pode gerar outra imagem agora.';
+    }
+  },
+
+  usarPetGerado() {
+    const status = document.getElementById('customPetStatus');
+    if (!this._petGerado) {
+      if (status) status.textContent = 'Gere uma imagem primeiro.';
+      return;
+    }
+    const inputNome = document.getElementById('customPetNome');
+    const inputDesc = document.getElementById('customPetDesc');
+    const inputCor = document.getElementById('customPetCor');
+    const nome = ((inputNome && inputNome.value) || '').trim().slice(0, 24) || 'Meu Pet';
+    const descricao = ((inputDesc && inputDesc.value) || '').trim().slice(0, 180) || 'Pet personalizado criado por você.';
+    const cor = (inputCor && inputCor.value) || this._petGerado.cor || '#ff00ff';
+    const id = 'custom_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const esp = {
+      id,
+      nome,
+      nomePet: nome,
+      cor,
+      corSec: cor,
+      desc: descricao,
+      personalidade: 'personalizado, único e cheio de estilo',
+      tracos: { fome: 1, felicidade: 1, energia: 1, higiene: 1, brincar: 1.1, dormir: 1 },
+      imagem: this._petGerado.imagem,
+      prompt: this._petGerado.prompt,
+      criadoEm: Date.now()
+    };
+
+    registrarEspecieCustom(esp);
+    this.customPets.push(esp);
+    if (this.customPets.length > CUSTOM_MAX) {
+      const excedentes = this.customPets.splice(0, this.customPets.length - CUSTOM_MAX);
+      excedentes.forEach(item => {
+        if (item.id !== id) delete ESPECIES[item.id];
+      });
+    }
+    this.persistirPetsCustom();
+    this.setupSelecaoEspecie();
+
+    // Se o usuário já tem um pet vivo, escolherEspecie pede confirmação.
+    this.escolherEspecie(id);
+    const criado = this.especieSelecionada === id;
+    if (criado) {
+      this.show('simulador');
+      ui.mostrarNotificacao(`Pet "${nome}" criado! 🎉`, 'sucesso');
+    } else {
+      ui.mostrarNotificacao(`Pet "${nome}" salvo na galeria.`, 'sucesso');
+    }
+
+    this._petGerado = null;
+    const actions = document.getElementById('customPetActions');
+    if (actions) actions.hidden = true;
+    if (status) status.textContent = 'Pet criado! Ele já está na galeria de espécies.';
+  },
+
+  removerPetCustom(id) {
+    const esp = ESPECIES[id];
+    if (!esp || !esp.custom) return;
+    if (!window.confirm(`Remover o pet "${esp.nome}"? A imagem e o progresso dele serão apagados.`)) return;
+
+    if (window.sim && window.sim.especieId === id) {
+      window.sim.parar();
+      window.sim = null;
+      this.sim = null;
+    }
+    if (this.dados.pet && this.dados.pet.especie === id) {
+      this.dados.pet = null;
+      this.dados.mente = null;
+      this.dados.salvoEm = null;
+    }
+    delete ESPECIES[id];
+    this.customPets = this.customPets.filter(item => item.id !== id);
+    this.persistirPetsCustom();
+    if (this.especieSelecionada === id) {
+      this.especieSelecionada = 'tamagotchi';
+      this.dados.especieSelecionada = 'tamagotchi';
+    }
+    this.persistir();
+    this.setupSelecaoEspecie();
+    ui.mostrarNotificacao('Pet personalizado removido.', 'info');
+    if (document.getElementById('simulador').classList.contains('active')) {
+      this.iniciarSimulador(this.especieSelecionada);
     }
   },
 
@@ -564,7 +878,7 @@ const app = {
       { chave: ['ola', 'oi', 'bom dia', 'boa noite', 'boa tarde', 'e ai'], resp: 'Olá! Sou a IA assistente do CyberPunkPet. Posso te ajudar com programação ESP32, montagem do hardware, status e dicas do seu pet. 🐾' },
       { chave: ['ajuda', 'socorro', 'erro', 'nao sei', 'como funciona'], resp: 'Escolha seu bichinho na aba Início, cuide e converse com ele no Simulador, programe o comportamento na aba Código e tire dúvidas aqui na aba IA. Seu progresso é salvo automaticamente.' },
       { chave: ['preco', 'custo', 'quanto', 'barato', 'valor'], resp: 'O chaveiro físico completo sai por volta de R$ 80 a R$ 100, dependendo de onde comprar. Veja a lista completa em docs/MONTAGEM.md.' },
-      { chave: ['bicho', 'bichinho', 'escolher', 'qual escolher'], resp: 'Você pode escolher entre Tamagotchi, Dragão, Robô e Gato Cibernético na aba Início. Cada um tem traços, personalidade e jeito de conversar diferentes!' }
+      { chave: ['bicho', 'bichinho', 'escolher', 'qual escolher'], resp: 'Você pode escolher entre Tamagotchi, Dragão, Robô e Gato Cibernético na aba Início — ou criar o seu próprio pet personalizado com imagem gerada por IA. Cada um tem traços, personalidade e jeito de conversar diferentes!' }
     ];
     for (const r of base) {
       if (r.chave.some(k => t.includes(k))) return r.resp;

@@ -42,6 +42,57 @@
       <div style="text-align:center; margin-top:30px;">
         <p class="desc">Clique em "Escolher" no bichinho que quiser, depois vá para o SIMULADOR conversar e cuidar dele.</p>
       </div>
+
+      <!-- GERADOR DE PET PERSONALIZADO -->
+      <div class="custom-pet-panel" id="customPetPanel">
+        <div class="section-title">Crie seu pet personalizado</div>
+        <p class="desc">Descreva o bichinho dos seus sonhos, escolha o estilo e gere uma imagem única. Depois é só usar no simulador como qualquer outra espécie — o pet fica salvo no navegador.</p>
+        <div class="custom-pet-layout">
+          <div class="custom-pet-form">
+            <label class="field">
+              <span>Nome do pet</span>
+              <input type="text" id="customPetNome" maxlength="24" placeholder="Ex.: Neon, Pixel, Luna" autocomplete="off">
+            </label>
+            <label class="field">
+              <span>Descrição</span>
+              <textarea id="customPetDesc" maxlength="300" rows="3" placeholder="Ex.: um gato cibernético roxo com olhos de neon e asas de cristal"></textarea>
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span>Estilo</span>
+                <select id="customPetEstilo">
+                  <option value="cyberpunk">Cyberpunk neon</option>
+                  <option value="pixel">Pixel art 16-bit</option>
+                  <option value="cartoon">Cartoon / mascote</option>
+                  <option value="anime">Anime</option>
+                  <option value="realista">Realista / cinematográfico</option>
+                </select>
+              </label>
+              <label class="field field-cor">
+                <span>Cor</span>
+                <input type="color" id="customPetCor" value="#ff00ff">
+              </label>
+            </div>
+            <button type="button" class="btn magenta" id="btnGerarPet">✨ Gerar imagem</button>
+            <p class="custom-pet-hint" id="customPetHint">Grátis, sem cadastro. A geração leva alguns segundos e tem um intervalo de 45s entre imagens.</p>
+          </div>
+          <div class="custom-pet-preview">
+            <div class="custom-pet-frame" id="customPetFrame">
+              <span class="custom-pet-placeholder" id="customPetPlaceholder">A prévia do seu pet aparece aqui</span>
+              <img id="customPetImg" alt="Prévia do pet personalizado" hidden>
+              <div class="custom-pet-loading" id="customPetLoading" hidden>
+                <div class="spinner"></div>
+                <span>GERANDO...</span>
+              </div>
+            </div>
+            <div class="custom-pet-actions" id="customPetActions" hidden>
+              <button type="button" class="btn" id="btnVariarPet">🎲 Variar</button>
+              <button type="button" class="btn green" id="btnUsarPet">✔ Usar este pet</button>
+            </div>
+            <p class="custom-pet-status" id="customPetStatus" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- SIMULADOR -->
@@ -54,12 +105,18 @@
           <span id="petNome" class="pet-nome">Cyber</span>
           <span id="petEspecie" class="pet-especie">Tamagotchi</span>
           <span class="pet-idade" id="petIdade">0.0 dias</span>
-          <span class="pet-nivel-label">Nível <span id="petNivel">1</span></span>
+          <span class="pet-nivel-label">Nível <span id="petNivel">1</span> <small id="petFase" class="pet-fase">Bebê</small></span>
         </div>
         <div class="pet-screen" id="petScreen">
+          <span id="petAcaoLabel" class="pet-acao-label" aria-live="polite"></span>
           <span id="petEmoji" class="pet-emoji">^_^</span>
           <span id="petReacoes" class="pet-reacoes" aria-hidden="true"></span>
           <span id="petHumor" class="pet-humor">Pet inicializado.</span>
+        </div>
+        <div class="pet-stats-legend" aria-hidden="true">
+          <span><i style="background:#39ff7a"></i>ok</span>
+          <span><i style="background:#ffcc00"></i>atenção</span>
+          <span><i style="background:#ff3355"></i>crítico</span>
         </div>
         <div class="pet-stats">
           <div class="stat"><span class="stat-label">Fome</span><span class="stat-value" id="statFome">50</span><div class="stat-bar"><div class="stat-fill" id="barFome" style="width:50%"></div></div></div>

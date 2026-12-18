@@ -57,7 +57,7 @@ class Simulator {
         this.avisoAusencia = info;
       }
     } else {
-      this.pet = new Pet({ nome: 'Cyber', especie: this.especieId });
+      this.pet = new Pet({ nome: getEspecie(this.especieId).nomePet || 'Cyber', especie: this.especieId });
     }
     this.mente = new MentePet(this.especieId, opcoes.memoriaSalva || {});
     this.init();
@@ -137,6 +137,7 @@ class Simulator {
       this.agitarPet();
     } else {
       this.log(`${resultado.msg}${resultado.xp ? ` (+${resultado.xp} XP)` : ''}`);
+      this.animarAcao(tipo);
       this.mostrarReacao(REACOES_ACAO[tipo] || '✨');
       const fala = this.mente.reacaoAcao(tipo, this.pet);
       if (fala) {
@@ -175,6 +176,7 @@ class Simulator {
       this.adicionarEfeitosChat(resposta.efeitos);
     }
     if (resposta.niveis > 0) this.avisarNivel();
+    this.animarAcao('conversar');
     this.mostrarReacao(resposta.icone || '💬');
     this.falar(resposta.texto, 9000);
     this.render();
@@ -198,12 +200,37 @@ class Simulator {
 
     const emojiEl = document.getElementById('petEmoji');
     if (emojiEl) {
-      emojiEl.textContent = getEmoji(this.especieId, expr, this.emojiFrame);
-      emojiEl.style.color = vivo ? cor : '#ff0044';
-      emojiEl.className = 'pet-emoji' + (vivo ? '' : ' morto');
+      if (especie.imagem && !especie.imagemFalhou) {
+        let img = emojiEl.querySelector('img.pet-emoji-img');
+        if (!img) {
+          emojiEl.textContent = '';
+          img = document.createElement('img');
+          img.className = 'pet-emoji-img';
+          img.alt = especie.nome;
+          img.decoding = 'async';
+          img.onerror = () => {
+            especie.imagemFalhou = true;
+            img.remove();
+            emojiEl.textContent = getEmoji(this.especieId, this.pet.getExpressao(), this.emojiFrame);
+            emojiEl.className = 'pet-emoji' + (vivo ? '' : ' morto');
+          };
+          emojiEl.appendChild(img);
+        }
+        if (img.getAttribute('src') !== especie.imagem) img.src = especie.imagem;
+        img.style.filter = vivo ? '' : 'grayscale(1) brightness(0.45)';
+        emojiEl.style.color = vivo ? cor : '#ff0044';
+        emojiEl.className = 'pet-emoji com-imagem' + (vivo ? '' : ' morto');
+      } else {
+        emojiEl.textContent = getEmoji(this.especieId, expr, this.emojiFrame);
+        emojiEl.style.color = vivo ? cor : '#ff0044';
+        emojiEl.className = 'pet-emoji' + (vivo ? '' : ' morto');
+      }
     }
     const screen = document.getElementById('petScreen');
-    if (screen) screen.classList.toggle('morto', !vivo);
+    if (screen) {
+      screen.classList.toggle('morto', !vivo);
+      screen.dataset.fase = (this.pet.getFase ? this.pet.getFase() : 'Bebê').toLowerCase();
+    }
 
     const nomeEl = document.getElementById('petNome');
     if (nomeEl) nomeEl.textContent = this.pet.nome;
@@ -216,6 +243,8 @@ class Simulator {
 
     const nivelEl = document.getElementById('petNivel');
     if (nivelEl) nivelEl.textContent = this.pet.nivel;
+    const faseEl = document.getElementById('petFase');
+    if (faseEl) faseEl.textContent = this.pet.getFase ? this.pet.getFase() : '';
 
     const xpNecessario = Math.max(1, this.pet.xpNecessario);
     const xpAtual = Math.floor(this.pet.xp);
@@ -225,25 +254,39 @@ class Simulator {
     if (xpText) xpText.textContent = `${xpAtual}/${xpNecessario}`;
 
     const estatisticas = [
-      { chave: 'fome', id: 'Fome', inverter: true },
-      { chave: 'felicidade', id: 'Felicidade' },
-      { chave: 'energia', id: 'Energia' },
-      { chave: 'saude', id: 'Saude' },
-      { chave: 'higiene', id: 'Higiene' },
-      { chave: 'vinculo', id: 'Vinculo', corBaixa: '#ff00ff' }
+      { chave: 'fome', id: 'Fome', inverter: true, label: 'Fome' },
+      { chave: 'felicidade', id: 'Felicidade', label: 'Felicidade' },
+      { chave: 'energia', id: 'Energia', label: 'Energia' },
+      { chave: 'saude', id: 'Saude', label: 'Saúde' },
+      { chave: 'higiene', id: 'Higiene', label: 'Higiene' },
+      { chave: 'vinculo', id: 'Vinculo', label: 'Vínculo' }
     ];
-    estatisticas.forEach(({ chave, id, inverter, corBaixa }) => {
+    estatisticas.forEach(({ chave, id, inverter }) => {
       const valor = this.pet[chave];
       const txt = document.getElementById('stat' + id);
-      if (txt) txt.textContent = Math.floor(valor);
       const bar = document.getElementById('bar' + id);
       if (!bar) return;
       bar.style.width = limitar(valor, 0, 100) + '%';
-      const ruim = inverter ? valor > 70 : valor < 30;
-      const medio = inverter ? valor > 40 : valor < 60;
-      if (ruim) bar.style.background = corBaixa || '#ff0044';
-      else if (medio) bar.style.background = '#ffcc00';
-      else bar.style.background = cor;
+      // Cores semânticas fixas: verde = ok, amarelo = atenção, vermelho = crítico.
+      // Para "Fome" o valor alto é ruim (invertido).
+      const ruim = inverter ? valor > 70 : valor < 25;
+      const medio = inverter ? valor > 40 : valor < 55;
+      let corBar;
+      if (ruim) {
+        corBar = '#ff3355';
+        bar.style.boxShadow = '0 0 8px rgba(255,51,85,0.7)';
+      } else if (medio) {
+        corBar = '#ffcc00';
+        bar.style.boxShadow = '0 0 8px rgba(255,204,0,0.5)';
+      } else {
+        corBar = '#39ff7a';
+        bar.style.boxShadow = '0 0 8px rgba(57,255,122,0.5)';
+      }
+      bar.style.background = corBar;
+      if (txt) {
+        txt.textContent = Math.floor(valor);
+        txt.style.color = corBar;
+      }
     });
 
     this.atualizarHumor();
@@ -274,13 +317,62 @@ class Simulator {
     this.atualizarHumor();
   }
 
+  animarAcao(tipo) {
+    const screen = document.getElementById('petScreen');
+    const emoji = document.getElementById('petEmoji');
+    const label = document.getElementById('petAcaoLabel');
+    if (!screen) return;
+    const classes = ['acao-comer', 'acao-brincar', 'acao-dormir', 'acao-limpar', 'acao-carinho', 'acao-remedio', 'acao-conversar'];
+    classes.forEach(c => { screen.classList.remove(c); if (emoji) emoji.classList.remove(c); });
+    const cls = 'acao-' + tipo;
+    // força reflow para reiniciar animação quando repete a mesma ação
+    void screen.offsetWidth;
+    screen.classList.add(cls);
+    if (emoji) emoji.classList.add(cls);
+
+    const rotulos = {
+      comer: '🍔 COMENDO...',
+      brincar: '🎮 BRINCANDO...',
+      dormir: '😴 DORMINDO...',
+      limpar: '🧼 TOMANDO BANHO...',
+      carinho: '🤗 RECEBENDO CARINHO...',
+      remedio: '💊 TOMANDO REMÉDIO...',
+      conversar: '💬 CONVERSANDO...'
+    };
+    if (label) {
+      label.textContent = rotulos[tipo] || '';
+      label.classList.toggle('visivel', !!rotulos[tipo]);
+    }
+
+    // Reações extras para deixar a ação mais "legível"
+    const extras = {
+      comer: ['🍔', '😋', '✨'],
+      brincar: ['🎮', '⭐', '😄'],
+      dormir: ['💤', '🌙', '💤'],
+      limpar: ['🫧', '✨', '🧼'],
+      carinho: ['💖', '💗', '💕'],
+      remedio: ['💊', '✨', '💚'],
+      conversar: ['💬', '✨']
+    };
+    (extras[tipo] || [REACOES_ACAO[tipo] || '✨']).forEach((e, i) => {
+      setTimeout(() => this.mostrarReacao(e), i * 180);
+    });
+
+    clearTimeout(this._acaoTimer);
+    this._acaoTimer = setTimeout(() => {
+      screen.classList.remove(cls);
+      if (emoji) emoji.classList.remove(cls);
+      if (label) { label.textContent = ''; label.classList.remove('visivel'); }
+    }, 1800);
+  }
+
   mostrarReacao(emoji) {
     const area = document.getElementById('petReacoes');
     if (!area) return;
     const span = document.createElement('span');
     span.className = 'pet-reacao';
     span.textContent = emoji;
-    span.style.left = (30 + Math.random() * 40) + '%';
+    span.style.left = (20 + Math.random() * 60) + '%';
     area.appendChild(span);
     setTimeout(() => span.remove(), 950);
   }
@@ -382,7 +474,7 @@ class Simulator {
       if (!ok) return;
     }
     this.parar();
-    this.pet = new Pet({ nome: 'Cyber', especie: this.especieId });
+    this.pet = new Pet({ nome: getEspecie(this.especieId).nomePet || 'Cyber', especie: this.especieId });
     this.mente = new MentePet(this.especieId);
     this.emojiFrame = 0;
     this.ticks = 0;

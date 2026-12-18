@@ -94,6 +94,40 @@ const ESPECIES = {
   }
 };
 
+/* Emojis de reserva para pets personalizados. Eles aparecem no chat e viram
+   fallback quando a imagem gerada não carrega (offline, serviço fora do ar etc.). */
+const EMOJI_PET_CUSTOM = {
+  feliz: ['✨', '💖', '🌟'],
+  triste: ['😢', '💧', '🥺'],
+  doente: ['🤒', '💊', '😵'],
+  sujo: ['🧼', '💩', '😖'],
+  cansado: ['😴', '💤', '🥱'],
+  neutro: ['🐾', '👀', '✨'],
+  morto: ['💀', '🪦', '⚰️']
+};
+
+/**
+ * Registra (ou atualiza) uma espécie personalizada no catálogo em memória.
+ * A definição completa fica no localStorage; aqui montamos o objeto usado
+ * pelo simulador, pela grade de espécies e pela mente do pet.
+ */
+function registrarEspecieCustom(esp) {
+  if (!esp || typeof esp.id !== 'string' || !esp.id.startsWith('custom_')) return false;
+  ESPECIES[esp.id] = {
+    nome: String(esp.nome || 'Pet Custom').slice(0, 24),
+    nomePet: String(esp.nomePet || esp.nome || 'Cyber').slice(0, 24),
+    cor: typeof esp.cor === 'string' ? esp.cor : '#ff00ff',
+    corSec: typeof esp.corSec === 'string' ? esp.corSec : '#00f3ff',
+    desc: String(esp.desc || 'Pet personalizado criado por você.').slice(0, 180),
+    personalidade: String(esp.personalidade || 'personalizado, único e cheio de estilo').slice(0, 120),
+    tracos: { ...TRACOS_PADRAO, ...(esp.tracos || {}) },
+    emoji: { ...EMOJI_PET_CUSTOM, ...(esp.emoji || {}) },
+    imagem: typeof esp.imagem === 'string' ? esp.imagem : null,
+    custom: true
+  };
+  return true;
+}
+
 function getEspecie(id) {
   return ESPECIES[id] || ESPECIES.tamagotchi;
 }
@@ -303,6 +337,15 @@ class Pet {
     if (this.felicidade < 50) return 'entediado';
     if (this.felicidade > 72 && this.fome < 65 && this.energia > 45) return 'feliz';
     return 'neutro';
+  }
+
+  getFase() {
+    if (!this.vivo) return 'Lembrança';
+    if (this.nivel >= 15) return 'Lendário';
+    if (this.nivel >= 10) return 'Adulto';
+    if (this.nivel >= 6) return 'Jovem';
+    if (this.nivel >= 3) return 'Criança';
+    return 'Bebê';
   }
 
   getExpressao() {
