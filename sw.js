@@ -1,4 +1,4 @@
-const CACHE = 'cyberpunk-pet-v2-2';
+const CACHE = 'cyberpunk-pet-v2-3';
 const ASSETS = [
   './',
   './index.html',
@@ -42,13 +42,18 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   // Network-first for navigation and external image generation; cache-first for local assets
   if (url.origin !== location.origin) return;
-  if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).then(res=>{ const copy=res.clone(); caches.open(CACHE).then(c=>c.put('./index.html',copy)); return res; }).catch(()=>caches.match('./index.html')));
+  // HTML/JS/CSS: network-first para correções de segurança chegarem a quem já
+  // tem o PWA instalado; o cache só serve de fallback offline.
+  const isCode = req.mode === 'navigate' || /\.(?:html|js|css)$/.test(url.pathname);
+  if (isCode) {
+    event.respondWith(fetch(req).then(res => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req.mode === 'navigate' ? './index.html' : req, copy)); }
+      return res;
+    }).catch(() => caches.match(req.mode === 'navigate' ? './index.html' : req)));
     return;
   }
   event.respondWith(caches.match(req).then(cached => cached || fetch(req).then(res => {
-    const copy = res.clone();
-    caches.open(CACHE).then(c=>c.put(req, copy));
+    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
     return res;
-  }).catch(()=>cached)));
+  }).catch(() => cached)));
 });

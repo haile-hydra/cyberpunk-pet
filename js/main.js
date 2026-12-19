@@ -189,7 +189,11 @@ const app = {
     if (!badge) return;
     const st = (typeof LLM !== 'undefined') ? LLM.status() : {mode:'local'};
     const ai = st.mode === 'ai';
-    const label = ai ? ((typeof t==='function'?t('brain.ai'):'IA') + (source==='local' ? '·fallback' : '')) : (typeof t==='function'?t('brain.local'):'local');
+    let label = ai ? ((typeof t==='function'?t('brain.ai'):'IA') + (source==='local' ? '·fallback' : '')) : (typeof t==='function'?t('brain.local'):'local');
+    if (st.reason === 'endpoint_confirmation') {
+      label += '·' + (typeof t==='function'?t('brain.reconfigure'):'reconfigurar endpoint');
+      badge.title = typeof t==='function'?t('settings.ai.reconfigure'):'Endpoint de IA por confirmar ou inválido: volta a guardar as definições de IA com um endereço HTTPS (ou localhost/127.0.0.1); até lá o pet usa a mente local.';
+    } else badge.title = '';
     badge.textContent = label;
     badge.classList.toggle('ai', ai && source !== 'local');
   },
@@ -379,17 +383,31 @@ const app = {
     try {
       let blob = null;
       let finalUrl = '';
+      // Serviços externos de imagem exigem consentimento na 1.ª vez; o
+      // consentimento só é gravado depois de a geração ter sucesso.
+      const pedirConsentimento = (chave, texto) => {
+        try { if (localStorage.getItem(chave) === '1') return true; } catch (e) {}
+        return window.confirm(texto);
+      };
+      const gravarConsentimento = (chave) => { try { localStorage.setItem(chave, '1'); } catch (e) {} };
       // Prefer Nano Banana (Gemini image generation) when Gemini key is configured
       const canNano = typeof LLM !== 'undefined' && LLM.config && LLM.config.key && (LLM.config.provider === 'gemini');
       if (canNano) {
+        const ok = pedirConsentimento('cp2:gemini-image-consent.v1',
+          typeof t==='function'?t('msg.consentGemini'):'Privacidade: para gerar a imagem, a descrição que escreveu será enviada ao Google (Gemini/Nano Banana), usando a tua chave. Não incluas dados pessoais na descrição. Continuar?');
+        if (!ok) throw new Error(typeof t==='function'?t('msg.genCancelled'):'Geração cancelada: a descrição não foi enviada.');
         status.textContent = (typeof t==='function'?t('msg.genNano'):'Gerando com Nano Banana (Gemini)...');
         blob = await this.gerarImagemNanoBanana(prompt, controller ? controller.signal : undefined);
+        if (blob) gravarConsentimento('cp2:gemini-image-consent.v1');
       }
-      // Fallback to Pollinations
+      // Fallback to Pollinations (serviço externo: exige consentimento na 1.ª vez)
       if (!blob) {
+        const ok = pedirConsentimento('cp2:pollinations-consent.v1',
+          typeof t==='function'?t('msg.consentPollinations'):'Privacidade: para gerar a imagem, a descrição que escreveu será enviada ao serviço externo Pollinations (image.pollinations.ai). Não inclua dados pessoais na descrição. Continuar?');
+        if (!ok) throw new Error(typeof t==='function'?t('msg.genCancelled'):'Geração cancelada: a descrição não foi enviada.');
         const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) +
           `?width=512&height=512&nologo=true&safe=true&seed=${seed}`;
-        const resposta = await fetch(url, { signal: controller ? controller.signal : undefined, cache: 'no-store' });
+        const resposta = await fetch(url, { signal: controller ? controller.signal : undefined, cache: 'no-store', referrerPolicy: 'no-referrer' });
         if (!resposta.ok) {
           if (resposta.status === 429 || resposta.status === 402) {
             throw new Error(typeof t==='function'?t('msg.genLimit'):'O serviço gratuito limita 1 imagem a cada 45 segundos. Tente de novo em instantes.');
@@ -400,6 +418,7 @@ const app = {
         if (!blob.type || !blob.type.startsWith('image/')) {
           throw new Error(typeof t==='function'?t('msg.genUnexpected'):'O serviço devolveu uma resposta inesperada. Tente novamente.');
         }
+        gravarConsentimento('cp2:pollinations-consent.v1');
         finalUrl = url;
       }
 
@@ -445,12 +464,12 @@ const app = {
     let lastErr = null;
     for (const model of models) {
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
         const body = {
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
         };
-        const res = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body), signal });
+        const res = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json', 'x-goog-api-key': key}, body: JSON.stringify(body), signal });
         if (!res.ok) {
           const txt = await res.text().catch(()=> '');
           lastErr = new Error(`Gemini image ${res.status}: ${txt.slice(0,120)}`);
@@ -1162,7 +1181,7 @@ const app = {
   openStatus() {
     const pet = window.sim && window.sim.pet;
     const wrap = document.createElement('div');
-    if (!pet) { wrap.innerHTML = '<p style="color:#9ab">Sem pet ativo.</p>'; this.openModal('Status', wrap); return; }
+    if (!pet) { const p=document.createElement('p'); p.style.color='#9ab'; p.textContent='Sem pet ativo.'; wrap.appendChild(p); this.openModal('Status', wrap); return; }
     const rows = [
       ['Fome', pet.fome, '#ff9f43', true],
       ['Felicidade', pet.felicidade, '#ffd700', false],
@@ -1189,7 +1208,7 @@ const app = {
       ['Idade', (pet.getIdadeTexto?pet.getIdadeTexto():'')],
     ];
     const box = document.createElement('div'); box.style.marginTop='16px';
-    kvs.forEach(([k,v])=>{ const r=document.createElement('div'); r.className='status-kv'; r.innerHTML=`<span>${k}</span><span>${v}</span>`; box.appendChild(r); });
+    kvs.forEach(([k,v])=>{ const r=document.createElement('div'); r.className='status-kv'; const ks=document.createElement('span'); ks.textContent=k; const vs=document.createElement('span'); vs.textContent=v; r.append(ks,vs); box.appendChild(r); });
     wrap.appendChild(box);
     const actions = document.createElement('div'); actions.className='status-actions';
     const novo = document.createElement('button'); novo.className='btn'; novo.type='button'; novo.textContent = typeof t==='function'?t('sim.newPet'):'⟳ Novo pet';
@@ -1207,7 +1226,7 @@ const app = {
     if (!overlay || !body) return;
     tEl.textContent = title;
     body.innerHTML = '';
-    if (typeof contentEl === 'string') body.innerHTML = contentEl;
+    if (typeof contentEl === 'string') body.textContent = contentEl;
     else body.appendChild(contentEl);
     overlay.hidden = false;
   },
@@ -1270,11 +1289,14 @@ const app = {
     const wrap = document.createElement('div');
     const grid = document.createElement('div'); grid.className='inv-grid';
     const ids = Object.keys(this.game.inventory);
-    if (!ids.length) { wrap.innerHTML = `<p style="color:#aaa">${typeof t==='function'?t('shop.emptyBag'):'Your bag is empty.'}</p>`; this.openModal(typeof t==='function'?t('hud.bagTitle'):'Bag', wrap); return; }
+    if (!ids.length) { const p=document.createElement('p'); p.style.color='#aaa'; p.textContent=typeof t==='function'?t('shop.emptyBag'):'Your bag is empty.'; wrap.appendChild(p); this.openModal(typeof t==='function'?t('hud.bagTitle'):'Bag', wrap); return; }
     ids.forEach(id=>{
       const item = SHOP_ITEMS[id]; if(!item) return;
       const el = document.createElement('div'); el.className='inv-item';
-      el.innerHTML = `<div class="icon">${item.icon}</div><div class="name">${typeof t==='function'?t(item.nameKey):id}</div><div class="count">x${this.game.inventory[id]}</div>`;
+      const iconEl=document.createElement('div'); iconEl.className='icon'; iconEl.textContent=item.icon;
+      const nameEl=document.createElement('div'); nameEl.className='name'; nameEl.textContent=typeof t==='function'?t(item.nameKey):id;
+      const countEl=document.createElement('div'); countEl.className='count'; countEl.textContent='x'+this.game.inventory[id];
+      el.append(iconEl,nameEl,countEl);
       const btn = document.createElement('button'); btn.type='button'; btn.textContent = typeof t==='function'?t('shop.use'):'Use';
       btn.addEventListener('click', ()=> this.useInventoryItem(id));
       el.appendChild(btn); grid.appendChild(el);
@@ -1316,7 +1338,9 @@ const app = {
     ];
     games.forEach(g=>{
       const card=document.createElement('div'); card.className='mg-card';
-      card.innerHTML = `<h4>${g.name}</h4><p>${g.desc}</p>`;
+      const h4=document.createElement('h4'); h4.textContent=g.name;
+      const desc=document.createElement('p'); desc.textContent=g.desc;
+      card.append(h4,desc);
       const btn=document.createElement('button'); btn.className='mg-play'; btn.type='button'; btn.textContent = typeof t==='function'?t('mg.play'):'Play';
       btn.addEventListener('click', ()=> this.launchGame(g.id));
       card.appendChild(btn); grid.appendChild(card);
@@ -1367,7 +1391,7 @@ const app = {
     wrap.appendChild(mkToggle(typeof t==='function'?t('settings.motion'):'Animations', 'motion'));
 
     const volRow=document.createElement('div'); volRow.className='setting-row';
-    volRow.innerHTML = `<span>${typeof t==='function'?t('settings.volume'):'Volume'}</span>`;
+    const volLabel=document.createElement('span'); volLabel.textContent=typeof t==='function'?t('settings.volume'):'Volume'; volRow.appendChild(volLabel);
     const range=document.createElement('input'); range.type='range'; range.min='0'; range.max='1'; range.step='0.05'; range.value=String(s.volume??0.5);
     range.addEventListener('input', ()=>{ s.volume=parseFloat(range.value); this.applySettings(); this.game.save(); });
     volRow.appendChild(range); wrap.appendChild(volRow);
@@ -1397,13 +1421,28 @@ const app = {
       const key=document.createElement('input'); key.type='password'; key.value=c.key||''; key.placeholder='API key'; key.autocomplete='off'; key.style.minWidth='180px';
       wrap.appendChild(row(typeof t==='function'?t('settings.ai.key'):'Chave (BYOK)', key));
 
+      // onde guardar a chave
+      const keyStorage=document.createElement('select');
+      [['local',typeof t==='function'?t('settings.ai.keyStorage.local'):'Neste navegador (localStorage)'],['session',typeof t==='function'?t('settings.ai.keyStorage.session'):'Só nesta sessão (sessionStorage)'],['memory',typeof t==='function'?t('settings.ai.keyStorage.memory'):'Só em memória (perde-se ao recarregar ou fechar)']].forEach(([v,label])=>{
+        const o=document.createElement('option'); o.value=v; o.textContent=label;
+        if ((c.keyStorage||'local')===v) o.selected=true;
+        keyStorage.appendChild(o);
+      });
+      wrap.appendChild(row(typeof t==='function'?t('settings.ai.keyStorage'):'Guardar chave', keyStorage));
+
       // base/proxy
       const base=document.createElement('input'); base.type='text'; base.value=c.provider==='proxy' ? (c.proxyUrl||'') : (c.baseUrl||''); base.placeholder=c.provider==='proxy'?'https://.../api/chat':'(opcional) base URL'; base.style.minWidth='180px';
       wrap.appendChild(row(c.provider==='proxy'?(typeof t==='function'?t('settings.ai.proxy'):'URL do proxy'):(typeof t==='function'?t('settings.ai.base'):'Base URL'), base));
 
       const noteAi=document.createElement('p'); noteAi.className='settings-note';
-      noteAi.textContent = typeof t==='function'?t('settings.ai.note'):'A chave fica só neste navegador e não entra no export do save. Sem chave, o pet usa a mente local.';
+      noteAi.textContent = (typeof t==='function'?t('settings.ai.note'):'A chave fica só neste navegador e não entra no export do save. Sem chave, o pet usa a mente local.') +
+        ' Atenção: guardada no navegador, a chave pode ser lida por qualquer script desta página; para maior segurança escolha "só nesta sessão" ou "só em memória". A chave é enviada apenas ao provedor escolhido, por cabeçalho, nunca na URL.';
       wrap.appendChild(noteAi);
+      if (typeof LLM.needsEndpointConfirmation === 'function' && LLM.needsEndpointConfirmation()) {
+        const warn=document.createElement('p'); warn.className='settings-note'; warn.style.color='#ff8a9a';
+        warn.textContent = typeof t==='function'?t('settings.ai.reconfigure'):'Endpoint de IA por confirmar ou inválido: volta a guardar as definições de IA com um endereço HTTPS (ou localhost/127.0.0.1); até lá o pet usa a mente local.';
+        wrap.appendChild(warn);
+      }
 
       const aiActions=document.createElement('div'); aiActions.className='settings-actions';
       const saveBtn=document.createElement('button'); saveBtn.type='button'; saveBtn.textContent=typeof t==='function'?t('settings.ai.save'):'Salvar IA';
@@ -1412,14 +1451,46 @@ const app = {
       const status = document.createElement('span'); status.style.fontSize='0.72rem'; status.style.color='#9ab'; status.style.alignSelf='center';
 
       const sync = ()=>{
+        const provider = prov.value;
+        let endpoint = base.value.trim() || (provider==='proxy' ? '' : (LLM_PRESETS[provider]?.baseUrl || ''));
+        let allowCustom = false;
+        let customHost = '';
+        let customOrigin = '';
+        let validated = null;
+        try {
+          validated = LLM.validateEndpoint(provider, endpoint, false);
+        } catch (e) {
+          if (e && e.code === 'custom-endpoint') {
+            customHost = e.host;
+            customOrigin = e.origin || '';
+            const ok = (c.allowCustomEndpoint && c.customEndpointHost === e.host && (!c.customEndpointOrigin || c.customEndpointOrigin === customOrigin)) || window.confirm(
+              'Endpoint personalizado fora da lista do provedor: ' + e.host + '.\n' +
+              'A sua chave de API será enviada para esse endereço. Só continue se confiar nele. Continuar?'
+            );
+            if (!ok) { status.style.color='#ff8a9a'; status.textContent='Endpoint personalizado não confirmado; nada foi guardado.'; return false; }
+            allowCustom = true;
+            try { validated = LLM.validateEndpoint(provider, endpoint, true); }
+            catch (e2) { status.style.color='#ff8a9a'; status.textContent='Falha: ' + e2.message; return false; }
+          } else {
+            status.style.color='#ff8a9a'; status.textContent='Falha: ' + (e && e.message ? e.message : 'endpoint inválido');
+            return false;
+          }
+        }
+        if (!validated) { status.style.color='#ff8a9a'; status.textContent='Falha: endpoint inválido'; return false; }
+        endpoint = validated.url;
         c.enabled = enCb.checked;
-        c.provider = prov.value;
+        c.provider = provider;
         c.model = model.value.trim() || (LLM_PRESETS[c.provider]?.model || c.model);
         c.key = key.value.trim();
-        if (c.provider === 'proxy') { c.proxyUrl = base.value.trim(); }
-        else { c.baseUrl = base.value.trim(); }
+        c.keyStorage = keyStorage.value;
+        c.allowCustomEndpoint = allowCustom;
+        c.customEndpointHost = allowCustom ? customHost : '';
+        c.customEndpointOrigin = allowCustom ? customOrigin : '';
+        if (c.provider === 'proxy') { c.proxyUrl = endpoint; }
+        else { c.baseUrl = endpoint; }
         LLM.save();
         this.updateBrainBadge();
+        return true;
       };
 
       prov.addEventListener('change', ()=>{
@@ -1428,16 +1499,16 @@ const app = {
         base.placeholder = prov.value==='proxy'?'https://.../api/chat':'(opcional) base URL';
         base.value = prov.value==='proxy' ? (c.proxyUrl||'') : (base.value || p?.baseUrl || '');
       });
-      saveBtn.addEventListener('click', ()=>{ sync(); status.textContent = typeof t==='function'?t('settings.ai.saved'):'Salvo.'; status.style.color='#7dffb2'; });
+      saveBtn.addEventListener('click', ()=>{ if (!sync()) return; status.textContent = typeof t==='function'?t('settings.ai.saved'):'Salvo.'; status.style.color='#7dffb2'; });
       clearBtn.addEventListener('click', ()=>{ key.value=''; c.key=''; LLM.save(); this.updateBrainBadge(); status.textContent = 'OK'; });
       testBtn.addEventListener('click', async ()=>{
-        sync();
+        if (!sync()) return;
         status.style.color='#9ab'; status.textContent = typeof t==='function'?t('settings.ai.testing'):'Testando...';
         try {
           const r = await LLM.chat([
             {role:'system', content:'Reply with exactly: PONG'},
             {role:'user', content:'ping'}
-          ], {timeoutMs: 12000, maxTokens: 20, temperature: 0});
+          ], {timeoutMs: 12000, maxTokens: 20, temperature: 0, enabled: true});
           status.style.color='#7dffb2'; status.textContent = (typeof t==='function'?t('settings.ai.ok'):'Conectado: ') + String(r).slice(0,40);
         } catch(e) {
           status.style.color='#ff8a9a'; status.textContent = (typeof t==='function'?t('settings.ai.fail'):'Falha: ') + (e && e.message ? e.message.slice(0,80) : 'erro');
@@ -1457,6 +1528,22 @@ const app = {
     const resetBtn=document.createElement('button'); resetBtn.type='button'; resetBtn.className='danger'; resetBtn.textContent=typeof t==='function'?t('settings.reset'):'Reset save';
     resetBtn.addEventListener('click', ()=>this.resetSave());
     actions.append(exportBtn, importBtn, resetBtn); wrap.appendChild(actions);
+
+    // Consentimentos de serviços externos de imagem (revogáveis sem reset total)
+    const imageConsentKeys = ['cp2:pollinations-consent.v1', 'cp2:gemini-image-consent.v1'];
+    let hasImageConsent = false;
+    try { hasImageConsent = imageConsentKeys.some(k => localStorage.getItem(k) === '1'); } catch (e) {}
+    if (hasImageConsent) {
+      const privacyActions=document.createElement('div'); privacyActions.className='settings-actions';
+      const revokeBtn=document.createElement('button'); revokeBtn.type='button';
+      revokeBtn.textContent = typeof t==='function'?t('settings.revokeImageConsent'):'Revogar consentimentos de imagem';
+      revokeBtn.addEventListener('click', ()=>{
+        try { imageConsentKeys.forEach(k => localStorage.removeItem(k)); } catch (e) {}
+        revokeBtn.disabled = true;
+        ui.mostrarNotificacao(typeof t==='function'?t('settings.revoked'):'Consentimentos de imagem revogados.', 'sucesso');
+      });
+      privacyActions.appendChild(revokeBtn); wrap.appendChild(privacyActions);
+    }
 
     const note=document.createElement('p'); note.className='settings-note';
     note.textContent = typeof t==='function'?t('settings.note'):'Progress is saved locally in this browser.';
@@ -1502,7 +1589,7 @@ const app = {
   },
   resetSave() {
     if (!confirm(typeof t==='function'?t('settings.resetConfirm'):'Reset all local progress?')) return;
-    try { localStorage.removeItem(GAME_KEY); localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(CUSTOM_STORAGE_KEY); } catch(e) {}
+    try { localStorage.removeItem(GAME_KEY); localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(CUSTOM_STORAGE_KEY); localStorage.removeItem('cp2:pollinations-consent.v1'); localStorage.removeItem('cp2:gemini-image-consent.v1'); } catch(e) {}
     location.reload();
   },
 

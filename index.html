@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <!-- CSP: scripts só da própria origem; estilos inline são usados pela UI.
+       connect-src permite HTTPS para os provedores BYOK/proxy confirmados pelo
+       utilizador e HTTP apenas para endpoints locais (localhost/127.0.0.1,
+       qualquer porta). Literais IPv6 não são suportados como host-source pela CSP. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://image.pollinations.ai; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Cyberpunk Pet</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/cyberpunk.css">
