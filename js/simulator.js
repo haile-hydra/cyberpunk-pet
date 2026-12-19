@@ -267,18 +267,21 @@ class Simulator {
   render() {
     const vivo = this.pet.vivo;
     const expr = vivo ? this.pet.getExpressao() : 'morto';
+    const spriteEmotion = vivo ? (this.pet.getEmocao ? this.pet.getEmocao() : expr) : 'morto';
     const especie = getEspecie(this.especieId);
     const cor = especie.cor;
 
     const emojiEl = document.getElementById('petEmoji');
     const customImg = document.getElementById('petCustomImg');
     const svgWrap = document.getElementById('petSvgWrap');
-    // Presets usam o rig vetorial articulado (anima de verdade).
-    // Apenas pets personalizados com imagem gerada por IA usam <img>.
+    // Presets usam sprite da identidade visual (imagem por fase/emoção) com fallback para o rig SVG.
+    // Apenas pets personalizados com imagem gerada por IA usam <img> dedicado.
     const useImage = !!(especie.custom && especie.imagem && !especie.imagemFalhou);
     if (emojiEl) {
+      const keep = Array.from(emojiEl.classList).filter(c => c.startsWith('acao-') || c.startsWith('mood-') || c === 'andando' || c === 'pulando' || c === 'trocando-sala' || c === 'com-sprite');
       if (useImage) {
         if (svgWrap) svgWrap.style.display = 'none';
+        const spr = emojiEl.querySelector('#petSprite'); if (spr) spr.style.display = 'none';
         if (customImg) {
           customImg.style.display = 'block';
           if (customImg.getAttribute('src') !== especie.imagem) customImg.src = especie.imagem;
@@ -287,21 +290,19 @@ class Simulator {
           customImg.onerror = () => { especie.imagemFalhou = true; this.render(); };
         }
         emojiEl.style.color = vivo ? cor : '#ff0044';
-        const keepImg = Array.from(emojiEl.classList).filter(c => c.startsWith('acao-') || c.startsWith('mood-') || c === 'andando' || c === 'pulando' || c === 'trocando-sala');
+        const keepImg = keep.filter(c=>c!=='com-sprite');
         emojiEl.className = 'pet-emoji pet-emoji-wrap com-imagem' + (vivo ? '' : ' morto') + (keepImg.length ? ' ' + keepImg.join(' ') : '');
         if (typeof PetView !== 'undefined') PetView.attachMotion(emojiEl);
       } else {
         if (customImg) customImg.style.display = 'none';
-        if (svgWrap) svgWrap.style.display = 'block';
         emojiEl.style.color = vivo ? cor : '#ff0044';
-        const keepSvg = Array.from(emojiEl.classList).filter(c => c.startsWith('acao-') || c.startsWith('mood-') || c === 'andando' || c === 'pulando' || c === 'trocando-sala');
-        emojiEl.className = 'pet-emoji pet-emoji-wrap' + (vivo ? '' : ' morto') + (keepSvg.length ? ' ' + keepSvg.join(' ') : '');
+        emojiEl.className = 'pet-emoji pet-emoji-wrap' + (vivo ? '' : ' morto') + (keep.length ? ' ' + keep.join(' ') : '');
         if (typeof PetView !== 'undefined' && svgWrap) {
           if (!svgWrap.dataset.mounted) { PetView.mount(svgWrap); svgWrap.dataset.mounted = '1'; }
           const acc = (typeof gameState !== 'undefined' && gameState.equipped) ? gameState.equipped : {};
-          PetView.render({ especieId: this.especieId, emotion: expr, action: this._acaoAtual || null, phase: (this.pet.getFase?this.pet.getFase():'Bebê'), accessories: acc, customImage: false, sleeping: this._dormindoVisual || false });
+          PetView.render({ especieId: this.especieId, emotion: spriteEmotion, action: this._acaoAtual || null, phase: (this.pet.getFase?this.pet.getFase():'Bebê'), accessories: acc, customImage: false, sleeping: this._dormindoVisual || false });
         } else {
-          // fallback
+          if (svgWrap) svgWrap.style.display = 'none';
           emojiEl.textContent = getEmoji(this.especieId, expr, this.emojiFrame);
         }
       }

@@ -227,11 +227,19 @@ const app = {
         };
         emoji.appendChild(img);
       } else {
-        const icones = { tamagotchi: '👾', dragao: '🐲', robo: '🤖', gato: '🐱' };
-        const icone = document.createElement('span');
-        icone.className = 'especie-icone';
-        icone.textContent = icones[id] || getEmoji(id, 'neutro');
-        emoji.appendChild(icone);
+        const previewSvg = (typeof PetView !== 'undefined' && PetView.buildPreview) ? PetView.buildPreview(id) : null;
+        if (previewSvg) {
+          const preview = document.createElement('div');
+          preview.className = 'especie-preview';
+          preview.appendChild(previewSvg);
+          emoji.appendChild(preview);
+        } else {
+          const icones = { tamagotchi: '👾', dragao: '🐲', robo: '🤖', gato: '🐱' };
+          const icone = document.createElement('span');
+          icone.className = 'especie-icone';
+          icone.textContent = icones[id] || getEmoji(id, 'neutro');
+          emoji.appendChild(icone);
+        }
       }
 
       const nome = document.createElement('div');
@@ -1041,6 +1049,10 @@ const app = {
       screen.addEventListener('click', (e)=>{
         if (e.target.closest('button,input,a,select,textarea,.dock')) return;
         if (!window.sim || !window.sim.pet || !window.sim.pet.vivo) return;
+        if (typeof PetView !== 'undefined' && PetView.setEmotion) {
+          PetView.setEmotion('apaixonado');
+          setTimeout(()=>{ if(window.sim) window.sim.render(); }, 900);
+        }
         window.sim.acao('carinho');
       });
     }
