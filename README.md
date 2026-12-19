@@ -1,6 +1,6 @@
 # CyberPunk Pet 🐾
 
-Chaveiro virtual cyberpunk com bichinhos digitais que **pensam, sentem, conversam e lembram de você** — feito em HTML, CSS e JavaScript puro, sem build e sem dependências externas.
+Chaveiro virtual cyberpunk com bichinhos digitais que **pensam, sentem, conversam e lembram de você** — feito em HTML, CSS e JavaScript puro, sem build. O núcleo funciona offline, mas há serviços externos opcionais (ver nota no fim).
 
 ## Como rodar
 
@@ -53,3 +53,4 @@ virtual-pet/
 Veja `docs/CUSTOMIZAR.md` para adicionar espécies, mudar a personalidade/falas do pet, ajustar o balanceamento e resetar o salvamento.
 
 > A IA do pet é local e baseada em regras + memória (não precisa de chave de API nem internet).
+> Serviços externos opcionais: o chat pode usar um provedor de IA com a tua própria chave (BYOK, desligado por padrão) e o gerador de imagens pode enviar a descrição que escreveres ao Pollinations ou ao Gemini, sempre com aviso antes do primeiro uso. O consentimento pode ser revogado nas definições (Dados) ou no reset. Não incluas dados pessoais nas descrições.

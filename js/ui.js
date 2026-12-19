@@ -35,7 +35,9 @@ const ui = {
     const div = document.createElement('div');
     div.className = 'chat-msg ' + (quem === 'user' ? 'user' : 'ai');
     const strong = document.createElement('strong');
-    strong.textContent = quem === 'user' ? 'Você:' : 'IA:';
+    const lang = (typeof I18N!=='undefined' && I18N.lang) ? I18N.lang : 'pt-BR';
+    const you = lang==='en' ? 'You:' : lang==='es-ES' ? 'Tú:' : lang==='fil' ? 'Ikaw:' : 'Você:';
+    strong.textContent = quem === 'user' ? you : 'IA:';
     div.appendChild(strong);
     div.appendChild(document.createTextNode(' ' + texto));
     chat.appendChild(div);
