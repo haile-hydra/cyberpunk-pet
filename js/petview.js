@@ -1057,3 +1057,4 @@ const PetView = {
 
 window.PetView = PetView;
 window.PetMotion = PetMotion;
+// rebuild test
