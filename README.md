@@ -1,5 +1,7 @@
 # CyberPunk Pet 🐾
 
+> ⚠️ **Versão antiga — ver [cyberpunk-pet-v2](https://github.com/haile-hydra/cyberpunk-pet-v2).** A versão atual está em https://haile-hydra.github.io/cyberpunk-pet-v2/.
+
 Chaveiro virtual cyberpunk com bichinhos digitais que **pensam, sentem, conversam e lembram de você** — feito em HTML, CSS e JavaScript puro, sem build. O núcleo funciona offline, mas há serviços externos opcionais (ver nota no fim).
 
 ## Como rodar
